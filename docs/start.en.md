@@ -6,7 +6,7 @@
 
 ## 1. Check your board and pick a download
 
-Use a **LibreSDR Rev.5, XC7Z020-1 CLG400, AD9361 and 40 MHz reference**. Check your hardware first if the pinout, radio or reference differs. Keep your working card as a backup. Use a spare blank card of 4 GB or larger.
+Use a **LibreSDR Rev.5**. Check your hardware first if the pinout, radio or reference differs. Keep your working card as a backup. Use a spare blank card of 4 GB or larger.
 
 Open **Releases → v0.9.0-beta.9 → Assets** on the project page. If you see only source code, check that you have opened the pre-release page.
 

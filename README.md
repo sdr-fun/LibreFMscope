@@ -4,7 +4,7 @@
 
 Monitor the whole **87.5-108 MHz FM band** from a browser. Click a station to listen in stereo, inspect its multiplex, save a measurement and compare it with another broadcast. Two additional FPGA receivers can keep recording while you retune the main one.
 
-**Hardware** · LibreSDR Rev.5 with AD9361, Zynq XC7Z020-1 CLG400 and a 40 MHz reference.  
+**Hardware** · LibreSDR Rev.5  
 **Status** · 0.9.0-beta.9 · experimental pre-release · English and Russian UI and reports.
 
 ![Live reception at 105.00 MHz with the FM panorama, waterfall, MPX spectrum and ETSI mask](images/live-en.png)
