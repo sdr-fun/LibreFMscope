@@ -21,7 +21,7 @@ import (
 )
 
 // Increase for each new signed application. The embedded fallback retains this floor.
-const appRevision = 140
+const appRevision = 141
 const maxRelease = 20 << 20
 
 func splitStorage() bool { return os.Getenv("FMSCOPE_SPLIT") == "1" }
@@ -159,17 +159,17 @@ func (s *State) prepareRestart(w http.ResponseWriter) bool {
 	return true
 }
 
-// An app-only upgrade can be followed by the matching signed full system
-// when the boot image predates network settings. Never accept a downgrade.
-func needsNetworkImage() bool {
-	_, ok := readProfile(activeNetwork)
-	return !ok && os.Getenv("FMSCOPE_REVISION") == fmt.Sprint(appRevision)
+// /init sets this only when it has extracted a newer app from an FMU.
+// Allow the matching signed FMS so an app-only update can be completed
+// with its FPGA and boot image. Older revisions are still rejected.
+func needsSystemImage() bool {
+	return os.Getenv("FMSCOPE_REVISION") == fmt.Sprint(appRevision)
 }
 func (s *State) updater(shutdown chan<- os.Signal) http.HandlerFunc {
 	var busy atomic.Bool
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == "GET" {
-			jsonReply(w, map[string]any{"revision": appRevision, "model": "LibreFMscope", "version": publicVersion, "full": true, "needsSystem": needsNetworkImage(), "protected": splitStorage(), "available": !s.demo && s.archive.dir == "data/archive"})
+			jsonReply(w, map[string]any{"revision": appRevision, "model": "LibreFMscope", "version": publicVersion, "full": true, "needsSystem": needsSystemImage(), "protected": splitStorage(), "available": !s.demo && s.archive.dir == "data/archive"})
 			return
 		}
 		if r.Method != "POST" || s.demo || s.archive.dir != "data/archive" {
@@ -198,7 +198,7 @@ func (s *State) updater(shutdown chan<- os.Signal) http.HandlerFunc {
 		if system {
 			var payload []byte
 			floor := uint32(appRevision)
-			if needsNetworkImage() {
+			if needsSystemImage() {
 				floor--
 			}
 			payload, ver, e = verifiedPackage(data, appPublic, floor, true)

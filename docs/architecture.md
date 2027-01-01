@@ -17,6 +17,9 @@ RX1 · AD9361 ──► FPGA · 30.72 MS/s IQ
                   ├─ archive A ────────────────► mono PCM at 32 kHz
                   └─ archive B ────────────────► mono PCM at 32 kHz
 
+K17 · 10 MHz ───► Reference_PPS ───► ref_ok ───► J20 · D10 / PL_LED0
+K18 · PPS    ───► separate PPS gate
+
 ARM · Linux        measurements / stereo / RDS / MP3 / PDF / HTTP / network audio
 Browser            display / optional MPX FFT 8192 / playback / settings
 ```
@@ -28,6 +31,14 @@ Browser            display / optional MPX FFT 8192 / playback / settings
 **Browser.** Each spectrum trace has its own live, peak or average mode. The waterfall uses raw panorama power, so selecting peak hold leaves its timeline unchanged. The horizontal axis follows the 87.5-108 MHz scale above. The dashed seam separates the detailed rows from the 10:1 compressed history. The waterfall remembers its speed (0.5x, 1x or 2x) and on/off setting locally. Retuning, changing gain and switching speeds preserve the timeline. Missing frames can leave gaps.
 
 **Deviation and MPX.** The top card shows the fraction of time outside ±75 kHz over the most recent 1-60 complete seconds. The program checks 256,000 DC-corrected MPX samples per second. A single excursion can include many samples. For example, 256 samples outside the limits correspond to 1 ms. The warning above 0.001% over a full minute is an analyzer setting. The report covers its entire measurement period. See [ITU-R SM.1268-5](https://www.itu.int/rec/R-REC-SM.1268-5-201908-I/en) for the monitoring method and [ITU-R BS.450-4](https://www.itu.int/rec/R-REC-BS.450-4-201910-I/en) for pilot-tone stereo.
+
+## External reference indicator
+
+The [reference monitor](../rtl/reference_monitor.v) samples K17 through three synchronizer stages in the 100 MHz clock domain. The first rising edge starts a window. The next 10,000,000 rising edges must arrive in 0.99 to 1.01 s. The registered result drives both AXI status bit 0 at offset `0x3c` and active-high D10 on J20. A failed gate, a reset or a timeout 1.25 s from the window boundary clears the indicator. PPS and the trim DAC operate independently.
+
+Reading offset `0x4c` on the extended register bank returns `0x4C454431` (LED1) on this FPGA. Writes still use the existing DAC command format. On a matching image, `measurements.instrument.led_10mhz` in `/api/status` reports the drive signal. The field is absent with older FPGA images. The ppm estimate also requires a plausible RX sample count. D10 does not certify reference accuracy, phase lock or physical light output.
+
+The beta.11 build uses 22,788 LUTs, 21,766 flip-flops, 71.5 block RAM tiles and 65 DSP slices. After physical optimization, Vivado 2021.1 reported +0.047 ns setup slack, +0.011 ns hold slack and zero routing errors. The routed D10 path has 7.174 ns of slack against a 15 ns limit. These margins cover the constrained paths. The design still has external I/O delay and clock domain crossing warnings. The [full-length simulation](../tests/reference_led.cpp) exercises the gate and timeout. Check D10 with a reference source on your own board.
 
 ## Network sender
 

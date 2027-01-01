@@ -71,8 +71,8 @@ rx_net Archive_AB/b Stereo_RDS/b
 # Keep PS, I/O, host registers and timebase outside the sample pipeline.
 group_bd_cells FM_DSP [get_bd_cells {Main_FM Archive_AB Stereo_RDS Band_RF_MPX_FFT Filter_comparison}]
 
-# Reference inputs and optional clock trim DAC, all on bank 35.
-foreach {port pin dir} {ref_10mhz ref_in I pps_in pps_in I dac_cs_n dac_cs_n O dac_sclk dac_sclk O dac_sdi dac_sdi O} {
+# Reference inputs, D10 valid indicator and clock trim DAC on bank 35.
+foreach {port pin dir} {ref_10mhz ref_in I pps_in pps_in I led_10mhz led_10mhz O dac_cs_n dac_cs_n O dac_sclk dac_sclk O dac_sdi dac_sdi O} {
     create_bd_port -dir $dir $port
     connect_bd_net [get_bd_ports $port] [get_bd_pins Reference_PPS/$pin]
 }

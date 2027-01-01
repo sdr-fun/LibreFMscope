@@ -13,6 +13,7 @@ module reference_monitor #(
     input wire sample_valid,
     input wire ref_in,
     input wire pps_in,
+    output wire led_10mhz,
     input wire dac_write,
     input wire [11:0] dac_code,
     output wire dac_cs_n,
@@ -101,6 +102,9 @@ module reference_monitor #(
             last_code <= dac_code;
             written   <= 1;
         end
+    // Rev.5 D10 (PL_LED0) is active high. Use the same registered gate
+    // validity as AXI status[0]. No PPS, DAC or CPU action is required.
+    assign led_10mhz = ref_ok;
     assign status = {pps_seq, ref_seq, last_code, written, busy, pps_ok, ref_ok};
     clock_dac trim (
         .clk  (clk),

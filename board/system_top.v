@@ -64,6 +64,7 @@ module system_top (
   inout           iic_sda,
   input           ref_10mhz,
   input           pps_in,
+  output          led_10mhz,    // D10 lights while the 10 MHz gate is valid
   output          dac_cs_n,
   output          dac_sclk,
   output          dac_sdi,
@@ -116,6 +117,7 @@ module system_top (
   system_wrapper i_system_wrapper (
     .ref_10mhz (ref_10mhz),
     .pps_in (pps_in),
+    .led_10mhz (led_10mhz),
     .dac_cs_n (dac_cs_n),
     .dac_sclk (dac_sclk),
     .dac_sdi (dac_sdi),

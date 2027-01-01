@@ -56,6 +56,7 @@ type PLReading struct {
 	Window      uint32     `json:"window"`
 	Peak        [2]float64 `json:"peak"`
 	Over        [2]uint32  `json:"over"`
+	RefLED      *bool      `json:"led_10mhz,omitempty"`
 	Ref         *float64   `json:"ref_ppm"`
 	PPS         *float64   `json:"pps_ppm"`
 	Stamp       uint32     `json:"pps_stamp"`
@@ -78,6 +79,13 @@ func (p *hardware) diagnostics() *PLReading {
 	status := p.get(60)
 	ref, pps, stamp := p.get(64), p.get(68), p.get(72)
 	if status == p.get(60) {
+		// Read 0x4c only on the extended register bank. "LED1" marks
+		// bitstreams with the physical D10 output. Its gate is independent
+		// of the tighter sample-rate plausibility check used for ppm.
+		if p.get(76) == 0x4c454431 {
+			valid := status&1 != 0
+			r.RefLED = &valid
+		}
 		ppm := func(samples uint32) *float64 {
 			v := (float64(samples) - 30720000) / 30.72
 			if v > 1000 || v < -1000 {

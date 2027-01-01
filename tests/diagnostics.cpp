@@ -19,10 +19,39 @@ static void reference(){
         d.ext10=n%10<5;d.pps=n%1000<50;d.en=(n%4==0);
         tick();check(d.cs && d.sck,"DAC active before first command");
     }
+    check(d.led_10mhz,"D10 with both inputs");
     check((d.status&3)==3 && d.ref_count==250 && d.pps_count==250,"sample counters");
     d.ext10=0;d.pps=0;
     for(int n=0;n<1500;n++)tick();
     check((d.status&3)==0,"missing pulse timeout");
+    check(!d.led_10mhz,"D10 stayed on after timeout");
+    // A PPS on its own and an out-of-range clock must keep D10 dark.
+    for(int period: {0, 9, 11, 20}){
+        reset();
+        for(int n=0;n<5500;n++){
+            d.ext10=period && n%period<4;
+            d.pps=n%1000<20;
+            tick();
+            check(!d.led_10mhz && !(d.status&1),"invalid clock lit D10");
+        }
+        check(d.status&2,"PPS gate not tested");
+    }
+    reset();
+    for(int n=0;n<2400;n++){
+        d.ext10=n%10<5;
+        tick();
+        check(d.led_10mhz==(d.status&1),"D10 disagrees with AXI");
+        if(n<1000)check(!d.led_10mhz,"D10 turned on before first window");
+    }
+    check(d.led_10mhz && !(d.status&2),"10 MHz alone");
+    d.ext10=1;
+    for(int n=0;n<1300;n++)tick();
+    check(!d.led_10mhz,"stuck input lit D10");
+    for(int n=0;n<2400;n++){d.ext10=n%10<5;tick();}
+    check(d.led_10mhz,"D10 failed to recover");
+    reset();
+    check(!d.led_10mhz,"reset must clear D10");
+    puts("PASS D10 absent, PPS only, wrong clock, valid, stuck input, recovery, reset");
     for(unsigned code: {0u,1u,0xabcu,4095u}){
         d.write=1;d.code=code;tick();d.write=0;
         unsigned data=0,falls=0;

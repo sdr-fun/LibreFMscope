@@ -5,6 +5,7 @@ import hashlib
 import struct
 import sys
 import zlib
+import zipfile
 
 root=Path(__file__).resolve().parents[1]
 sd=root/"sd"
@@ -41,6 +42,10 @@ def check_boot():
         if i==1:
             assert ph[6]&0x30==0x20 and b"\x66\x55\x99\xaa" in part[:128]
             bit=(root/"board"/label).read_bytes()
+            # Catch a stale hardware handoff even if bootgen used the right bitstream.
+            with zipfile.ZipFile(root/"board/FMscope.xsa") as hw:
+                payloads=[entry for entry in hw.namelist() if entry.endswith(".bit")]
+                assert len(payloads)==1 and hw.read(payloads[0])==bit, "FPGA image differs from the XSA"
             assert 0<len(bit)-size<512
             start=bit.index(bytes.fromhex("aa995566"))-part.index(bytes.fromhex("665599aa"))
             count,=struct.unpack_from(">I",bit,start-4)

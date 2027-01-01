@@ -364,3 +364,8 @@ p.toolFine{font-size:12px}
 #netPanel p.warn{color:#ae340f}
 #netSave{color:var(--blue);font-weight:600}
 @media(max-width:480px){#netPanel .netCols:not([hidden]){grid-template-columns:minmax(0,1fr);gap:0}}
+
+#refClock{flex-wrap:wrap;gap:4px 10px}
+#refLED{margin-left:4px;font-size:12px;color:var(--muted)}
+#refLED.present{color:var(--blue);font-weight:600}
+#timingMonitor #refLEDNote{font-size:12px;margin:6px 0}

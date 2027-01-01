@@ -31,6 +31,7 @@ module scope (
     input wire [15:0] adc_q,
     input wire ref_10mhz,
     input wire pps_in,
+    output wire led_10mhz,
     output wire dac_cs_n,
     output wire dac_sclk,
     output wire dac_sdi
@@ -186,6 +187,7 @@ module scope (
         .sample_valid(en),
         .ref_in(ref_10mhz),
         .pps_in(pps_in),
+        .led_10mhz(led_10mhz),
         .dac_write(dac_write),
         .dac_code(dac_code),
         .dac_cs_n(dac_cs_n),

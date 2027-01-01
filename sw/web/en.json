@@ -346,6 +346,10 @@
     "Корреляция": "Correlation"
   },
   "Labels": {
+    "D10 показывает наличие внешней опоры после проверки за секунду. Фазовую синхронизацию он не подтверждает.": "D10 indicates an external reference after a one-second check. It does not confirm phase lock.",
+    "● D10 · есть опора": "● D10 · detected",
+    "○ D10 · нет опоры": "○ D10 · absent",
+    "Для обновления ПЛИС выберите .fms этой же или более новой сборки.": "To update the FPGA, select the matching .fms or a newer system package.",
     "Локальная сеть": "Local network",
     "Имя в сети": "Network name",
     "Имя устройства": "Device name",

@@ -3,6 +3,9 @@
 # inputs as data. The DAC is idle at startup, clocked only on a trim command.
 set_property -dict {PACKAGE_PIN K17 IOSTANDARD LVCMOS33} [get_ports ref_10mhz]
 set_property -dict {PACKAGE_PIN K18 IOSTANDARD LVCMOS33} [get_ports pps_in]
+# D10 (PL_LED0), active high. Keep the low-speed indicator path bounded.
+set_property -dict {PACKAGE_PIN J20 IOSTANDARD LVCMOS33 SLEW SLOW DRIVE 4} [get_ports led_10mhz]
+set_max_delay 15 -datapath_only -from [all_fanin -flat -startpoints_only -to [get_ports led_10mhz]] -to [get_ports led_10mhz]
 set_property -dict {PACKAGE_PIN H18 IOSTANDARD LVCMOS33 SLEW SLOW DRIVE 4} [get_ports dac_cs_n]
 set_property -dict {PACKAGE_PIN F19 IOSTANDARD LVCMOS33 SLEW SLOW DRIVE 4} [get_ports dac_sclk]
 set_property -dict {PACKAGE_PIN F20 IOSTANDARD LVCMOS33 SLEW SLOW DRIVE 4} [get_ports dac_sdi]

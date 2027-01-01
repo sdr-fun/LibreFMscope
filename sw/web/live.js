@@ -1176,7 +1176,8 @@ function bindTools(){
        const d=await api('/api/update');
        revision=d.revision;needsSystem=!!d.needsSystem;$('releaseId').textContent='Сборка '+revision;
        file.disabled=!d.available;
-       notice(d.available?'Ожидается пакет новее сборки '+revision+'.':'Установка доступна на плате с SD.')
+       notice(!d.available?'Установка доступна на плате с SD.':needsSystem?
+         'Для обновления ПЛИС выберите .fms этой же или более новой сборки.':'Ожидается пакет новее сборки '+revision+'.')
     }catch(e){notice(e.message,true)}
  };
  file.onchange=async()=>{
@@ -1423,6 +1424,12 @@ function showInstrument(m,live){
     $(id+'Count').textContent=pl.window?pl.over[k].toLocaleString(pageLang):'-'
  }
  const clock=x=>Number.isFinite(x)?(x>0?'+':'')+x.toFixed(3)+' ppm':'-';
+ const led=$('refLED'),hasLED=typeof pl.led_10mhz==='boolean';
+ led.hidden=$('refLEDNote').hidden=!hasLED;
+ if(hasLED){
+    setReading(led,pl.led_10mhz?'● D10 · есть опора':'○ D10 · нет опоры');
+    led.classList.toggle('present',pl.led_10mhz)
+ }
  setReading($('refReading'),clock(pl.ref_ppm));
  setReading($('ppsReading'),clock(pl.pps_ppm));
  setReading($('dacReading'),pl.trim??'-')

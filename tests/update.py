@@ -4,6 +4,8 @@ from pathlib import Path
 src=Path(__file__).resolve().parents[1]
 go=os.getenv('GO','go')
 full='--system' in sys.argv
+app_first='--app-first' in sys.argv
+if app_first and not full:raise SystemExit('--app-first requires --system')
 if '--split' in sys.argv:
     if not os.getenv('CHECK_SSH'):raise RuntimeError('Split test requires CHECK_SSH=1')
     os.environ['TEST_SPLIT_FS']=str(src/'work/beta/fs-test/test-ext4.gz')
@@ -13,7 +15,7 @@ with tempfile.TemporaryDirectory(dir=src/'work') as tmp:
         (root/name).mkdir()
     shutil.copytree(src/'board/stock',root/'board/stock')
     shutil.copytree(src/'sd',root/'sd')
-    for f in ['linux/init','linux/initial-shadow','linux/passwd','linux/ssh-start','build/image.py']:
+    for f in ['linux/init','linux/initial-shadow','linux/passwd','linux/ssh-start','linux/dhcp-event','build/image.py']:
         shutil.copyfile(src/f,root/f)
     old=src/'sw/update.go'
     code=old.read_text(encoding="utf-8-sig")
@@ -27,6 +29,8 @@ with tempfile.TemporaryDirectory(dir=src/'work') as tmp:
     pkg='LibreFMscope.fms' if full else 'LibreFMscope.fmu'
     shutil.copyfile(src/'work'/pkg,root/'work/next.fmu')
     if full:
+        if app_first:
+            shutil.copyfile(src/'work/LibreFMscope.fmu',root/'work/app.fmu')
         # QEMU starts directly at U-Boot, so a marked stand-in can verify
         # both boot.bin replacement and the previous-system copy.
         with (root/'sd/boot.bin').open('ab') as b:b.write(b'QEMU-only')
@@ -67,7 +71,19 @@ with tempfile.TemporaryDirectory(dir=src/'work') as tmp:
             os.environ["CHECK_PASSWD"]="1"
             os.environ["TEST_CHANGE_PASSWORD"]=secrets.token_urlsafe(22)
         boot=boot.replace(',snapshot=on','')
-        block=block.split('        for i in range(75):')[0].replace('timeout=45','timeout=240')+"""
+        if app_first:
+            # Loading just the FMU must not prevent installing the matching
+            # bitstream. Keep the receiver's boot revision for comparison.
+            block=block.replace('pkg=P("next.fmu")','pkg=P("app.fmu")')+"""
+        assert json.loads(query('/api/update'))['needsSystem']
+        pkg=P("next.fmu").read_bytes()
+        result=install(pkg,200)
+        assert result["revision"]==ver+1
+        print("PASS matching system accepted after app-only upgrade",flush=True)
+"""
+        else:
+            block=block.split('        for i in range(75):')[0]
+        block=block.replace('timeout=45','timeout=240')+"""
         assert result["system"]
         p.wait(timeout=60)
         print("PASS signed full update accepted, guest rebooted",flush=True)
@@ -89,7 +105,7 @@ with tempfile.TemporaryDirectory(dir=src/'work') as tmp:
                         assert fat.readbytes('data/previous-system/'+name)==(root/'sd'/name).read_bytes(),name
                 print("PASS read back all six boot files",flush=True)
             if os.getenv('TEST_SPLIT_FS'):os.environ['CHECK_RECOVERY']="1"
-            restart=restart.replace(marker, f"        assert json.loads(query('/api/update'))['revision']=={release}\n"+marker)
+            restart=restart.replace(marker, f"        final=json.loads(query('/api/update'))\n        assert final['revision']=={release} and not final['needsSystem']\n"+marker)
             (root/'tests/boot.py').write_text(restart,encoding='utf-8')
             shutil.copyfile(root/'reports/uboot.log',src/'reports/beta/first-boot.log')
             if os.environ.get("CHECK_SSH"):

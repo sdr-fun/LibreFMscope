@@ -4,7 +4,7 @@ from pathlib import Path as P
 root=P(__file__).resolve().parents[1]
 os.chdir(root)
 stock=P('board/stock')
-pldir=P(os.getenv('PL_BUILD','work/beta2'))
+pldir=P(os.getenv('PL_BUILD','work/led141'))
 P('work').mkdir(exist_ok=True)
 P('sd').mkdir(exist_ok=True)
 P('reports').mkdir(exist_ok=True)

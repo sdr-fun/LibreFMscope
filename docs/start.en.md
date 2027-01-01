@@ -8,17 +8,17 @@
 
 Use a **LibreSDR Rev.5**. Check your hardware first if the pinout, radio or reference differs. Keep your working card as a backup. Use a spare blank card of 4 GB or larger.
 
-Open **Releases → v0.9.0-beta.10 → Assets** on the project page. If you see only source code, check that you have opened the pre-release page.
+Open **Releases → v0.9.0-beta.11 → Assets** on the project page. If you see only source code, check that you have opened the pre-release page.
 
 | What you have | File to download |
 |---|---|
-| A blank MBR card with FAT32 as its first partition | **LibreFMscope-0.9.0-beta.10-SD.zip** |
-| An unpartitioned, GPT or exFAT card, or a need for journaled storage | **LibreFMscope-0.9.0-beta.10-4GB-ext4.img.gz** |
-| A working unit that only needs the application updated | **LibreFMscope-0.9.0-beta.10.fmu** |
-| A working unit that needs Linux and FPGA updates as well | **LibreFMscope-0.9.0-beta.10.fms** |
-| A development setup for exploring or changing the project | **LibreFMscope-0.9.0-beta.10-source-and-build.zip** |
+| A blank MBR card with FAT32 as its first partition | **LibreFMscope-0.9.0-beta.11-SD.zip** |
+| An unpartitioned, GPT or exFAT card, or a need for journaled storage | **LibreFMscope-0.9.0-beta.11-4GB-ext4.img.gz** |
+| A working unit that only needs the application updated | **LibreFMscope-0.9.0-beta.11.fmu** |
+| A working unit that needs Linux and FPGA updates as well | **LibreFMscope-0.9.0-beta.11.fms** |
+| A development setup for exploring or changing the project | **LibreFMscope-0.9.0-beta.11-source-and-build.zip** |
 
-For a local copy check, download **LibreFMscope-0.9.0-beta.10-START.html** as well. Open it offline on the PC. Before extracting anything, click **Verify → Choose a download** and select the original ZIP or IMG.GZ. If the check fails, verify the version and download again. After copying the files, click **Select files on SD** and select all six files directly on the card. The guide checks contents and lists missing or changed files. Partition layout is outside this check.
+For a local copy check, download **LibreFMscope-0.9.0-beta.11-START.html** as well. Open it offline on the PC. Before extracting anything, click **Verify → Choose a download** and select the original ZIP or IMG.GZ. If the check fails, verify the version and download again. After copying the files, click **Select files on SD** and select all six files directly on the card. The guide checks contents and lists missing or changed files. Partition layout is outside this check.
 
 For first boot, choose **one** of the two installation methods below. Both include Linux and the FPGA design. You can use the web interface without installing Linux, Vivado or IIO drivers on your PC.
 
@@ -94,6 +94,10 @@ With the PC connected directly, power up the board. Allow it to boot and enter *
 
 Hover over the deviation card to see the sample count and threshold. The waterfall switch is below the station frequencies. Use 0.5× for 120 s, 1× for 60 s or 2× for 30 s. Gray rows indicate missing data.
 
+**Optional reference check.** Normal reception works without a reference. Connect a compatible source to **10 MHz**. After about one second, **D10 (PL_LED0)** should light and **System → Reference and timing** should show “D10 · detected”. D10 goes out within 1.25 seconds of losing the input. PPS alone leaves D10 off. This indicates reference presence. The oscillator remains free-running.
+
+If the D10 label is missing, check that you installed the full **.fms** package with the new FPGA image. You can install the matching .fms after an application-only .fmu.
+
 ## 5. Record or stream audio
 
 **On-air archive.** Enter the frequency for A or B and press **Record**. You can close the tab. One hour of mono MP3 takes about 36 MB per channel. A folder identifies the UTC start time, channel, frequency and session. The interface uses PC local time. If the clock is unavailable the folder starts with `no-clock`. Each new part begins after an hour of programme audio. Expand **SD recordings** to download a part or confirm deletion. Deletion is permanent. The open part remains protected. Stop recording and wait for completion before disconnecting power.
@@ -102,7 +106,7 @@ Hover over the deviation card to see the sample count and threshold. The waterfa
 
 ## 6. Update or recover
 
-Download important MP3 files and reports, finish measurements, stop scanning and close both recorders. Go to **System → Update from your computer**. Select a newer signed package. To add network support after an application-only upgrade, you can also use the matching .fms. Keep the tab open and power connected. After the receiver returns, check the build number, tuning and archive, then restart any recordings you want to continue. Network updates preserve the card layout.
+Download important MP3 files and reports, finish measurements, stop scanning and close both recorders. Go to **System → Update from your computer**. Select a newer signed package. After an application-only upgrade, you can also install the matching .fms. Keep the tab open and power connected. After the receiver returns, check the build number, tuning and archive, then restart any recordings you want to continue. Network updates preserve the card layout.
 
 | Symptom | What to check |
 |---|---|

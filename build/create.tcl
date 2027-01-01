@@ -31,13 +31,7 @@ if {[info exists argv] && [lsearch -exact $argv build]>=0} {
     launch_runs impl_1 -to_step write_bitstream -jobs 3
     wait_on_run impl_1
     if {[get_property PROGRESS [get_runs impl_1]] ne "100%"} {error "Implementation failed"}
-    open_run impl_1
-    report_timing_summary -file timing.rpt
-    report_utilization -hierarchical -file resources.rpt
-    report_drc -file drc.rpt
-    report_cdc -details -file cdc.rpt
-    write_hw_platform -fixed -include_bit -force -file FMscope.xsa
-    puts "SETUP [get_property STATS.WNS [get_runs impl_1]] HOLD [get_property STATS.WHS [get_runs impl_1]]"
+    source $root/build/finish.tcl
 }
 
 

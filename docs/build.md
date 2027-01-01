@@ -35,11 +35,14 @@ The original build used Vivado and Bootgen 2021.1. Use the actual installed path
 ```powershell
 python -B build/image.py fpga
 python -B build/image.py boot check
+python -B tests/verify_sd.py
 ```
 
-The first command recreates the project, runs synthesis, implementation and bitstream generation. The second packages the new bitstream with the matching FSBL and U-Boot in `sd/boot.bin`. Read timing and resource reports before putting a new design on a board. If you also changed `board/system.dts`, run `python -B build/image.py dtb check` using the matching device tree compiler. Set `DTC` if needed.
+The first command recreates the project and runs synthesis, implementation and bitstream generation. `build/finish.tcl` checks setup and hold slack and runs physical optimization if needed. When this step runs, open `vivado/FMscope.runs/impl_1/system_top_optimized.dcp` under the build directory to inspect the final placement. Use `timing.rpt` from the build directory for the final margins. The built-in implementation summary describes the initial route. The second packages the new bitstream with the matching FSBL and U-Boot in `sd/boot.bin`. The last command checks that the bitstream in the XSA hardware archive and the FPGA partition in `sd/boot.bin` both match `board/system_top.bit`. Read timing and resource reports before putting a new design on a board. If you also changed `board/system.dts`, run `python -B build/image.py dtb check` using the matching device tree compiler. Set `DTC` if needed.
 
-Open `work/beta2/vivado/FMscope.xpr` and the system block design to inspect the data path. The Tcl sources are authoritative. Rebuilding recreates the Vivado project. Preserve edits in the source files.
+Open `work/led141/vivado/FMscope.xpr` and the system block design to inspect the data path. The Tcl sources are authoritative. Rebuilding recreates the Vivado project. Preserve edits in the source files.
+
+To check D10 after routing, run Vivado in the build directory (by default `work/led141`) with `vivado -mode batch -source ../../build/check_reference.tcl`. This opens the routed checkpoint and checks J20, the source register, output drive, timing, reference inputs and DAC pins. For the full-length Verilator regression, run `python ../../tests/compile.py reference_monitor reference_led.cpp` there and execute `reference_monitor.exe`. The test uses the real 10,000,000-period gate. The shorter fixture `python ../../tests/compile.py diagnostics diagnostics.cpp diagnostics.v` also covers missing input, PPS alone, incorrect rates, recovery and reset. Run `diagnostics.exe` after copying the RTL .mem files into the working directory. Both tests require Verilator, VERILATOR_ROOT and a C++20 compiler on PATH.
 
 ## Releases and testing
 

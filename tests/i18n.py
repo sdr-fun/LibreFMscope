@@ -31,6 +31,17 @@ def run():
                 if scratch.exists():(scratch/('en.js' if name.startswith('/live') else 'en.html')).write_text(data,encoding='utf8')
             page.click('#openSystem')
             assert page.locator("#systemBox").get_by_text('@Denisfk1985').is_visible()
+            # Read states synchronously before the next simulated frame.
+            lights=page.evaluate("""() => {
+                const state = {peak:[0,0],over:[0,0],window:1};
+                return [undefined,false,true].map(value=>{
+                    state.led_10mhz=value;
+                    showInstrument({instrument:state},true);
+                    const led=document.getElementById('refLED');
+                    return [led.hidden,led.textContent,led.classList.contains('present')];
+                })
+            }""")
+            assert lights[0][0] and lights[1]==[False,'○ D10 · absent',False] and lights[2]==[False,'● D10 · detected',True],lights
             page.keyboard.press("Escape")
             page.click('#openReport')
             page.wait_for_selector('#reportRun:enabled',timeout=4000)

@@ -5,7 +5,7 @@ module diagnostics(
     input wire signed [17:0] i,q,
     input wire ext10,pps,write,
     input wire [11:0] code,
-    output wire cs,sck,sdi,
+    output wire cs,sck,sdi,led_10mhz,
     output wire [31:0] status,ref_count,pps_count,stamp,
     output wire [31:0] seq,peaks,over_a,over_b
 );
@@ -26,5 +26,5 @@ module diagnostics(
     reference_monitor #(.REF_EDGES(100),.SECOND(1000)) timebase(
         .clk(clk),.reset(reset),.sample_valid(en),.ref_in(ext10),.pps_in(pps),
         .dac_write(write),.dac_code(code),.dac_cs_n(cs),.dac_sclk(sck),.dac_sdi(sdi),
-        .status(status),.ref_samples(ref_count),.pps_samples(pps_count),.pps_stamp(stamp));
+        .led_10mhz(led_10mhz),.status(status),.ref_samples(ref_count),.pps_samples(pps_count),.pps_stamp(stamp));
 endmodule

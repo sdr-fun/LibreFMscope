@@ -46,6 +46,18 @@ func TestInstrument(t *testing.T) {
 	if m.Peak != [2]float64{75, 80} || m.Window != 8 || m.Over != [2]uint32{1, 2} || *m.Ref < .09 || *m.PPS > -.06 || m.Trim != nil {
 		t.Fatal(m)
 	}
+	if m.RefLED != nil {
+		t.Fatal("D10 reported on a previous FPGA image")
+	}
+	p.set(76, 0x4c454431)
+	p.set(64, 30800000)
+	if led := p.diagnostics(); led.RefLED == nil || !*led.RefLED || led.Ref != nil {
+		t.Fatal("10 MHz present outside the sample rate check", led)
+	}
+	p.set(60, 2)
+	if led := p.diagnostics(); led.RefLED == nil || *led.RefLED || led.PPS == nil {
+		t.Fatal("PPS must not light D10", led)
+	}
 	p.set(60, 0)
 	if p.diagnostics().Ref != nil {
 		t.Fatal("stale reference")

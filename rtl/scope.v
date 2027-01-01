@@ -188,6 +188,9 @@ module scope_axi (
                         64: s_axi_rdata <= ref_samples;
                         68: s_axi_rdata <= pps_samples;
                         72: s_axi_rdata <= pps_stamp;
+                        // Read-only feature ID "LED1". Writes here still
+                        // require the DAC command key and never drive D10.
+                        76: s_axi_rdata <= 32'h4C454431;
                         default: s_axi_rdata <= 0;
                     endcase
             end else if (s_axi_rready) s_axi_rvalid <= 0;

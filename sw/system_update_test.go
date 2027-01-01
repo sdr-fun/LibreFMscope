@@ -5,8 +5,21 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 )
+
+func TestMatchingSystemAfterAppOnly(t *testing.T) {
+	for _, test := range []struct {
+		rev  string
+		want bool
+	}{{"", false}, {strconv.Itoa(appRevision - 1), false}, {strconv.Itoa(appRevision), true}} {
+		t.Setenv("FMSCOPE_REVISION", test.rev)
+		if needsSystemImage() != test.want {
+			t.Fatalf("app revision %q, want needsSystem=%v", test.rev, test.want)
+		}
+	}
+}
 
 func TestSystemRollback(t *testing.T) {
 	dir := t.TempDir()

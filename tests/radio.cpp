@@ -17,6 +17,7 @@ int main(){
  u.s_axi_wstrb=15;u.s_axi_rready=u.s_axi_bready=1;
  u.s_axi_aresetn=0;tick();tick();u.s_axi_aresetn=1;tick();
  if(get(0)!=0x46534d31)abort();
+ if(get(76)!=0x4c454431 || !u.dac_cs_n || u.led_10mhz)abort();
  // Fixed LO 97.75 MHz. Stations at 104.4, 88.8 and 107.9.
  const double F=30720000, C=6.283185307179586;
  double f[]={6650000,-8950000,10150000},ph[]={0,0,0};
