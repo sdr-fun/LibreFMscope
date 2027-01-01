@@ -1,0 +1,32 @@
+#!/bin/sh
+# The public image is for a trusted lab LAN. Keep host identity and the
+# local administrator's settings on the card, outside the boot file set.
+set -eu
+umask 077
+cfg=/sd/data/ssh
+mkdir -p "$cfg" /root/.ssh /etc/dropbear /var/run /dev/pts
+[ ! -e "$cfg/disabled" ] || exit 0
+mount -t devpts devpts /dev/pts
+if [ -e "$cfg/shadow" ]; then
+    # Never revert to the published initial password after a read error.
+    grep -q '^root:.' "$cfg/shadow" || exit 1
+    cp "$cfg/shadow" /etc/shadow
+fi
+chmod 600 /etc/shadow
+if [ -f "$cfg/authorized_keys" ]; then
+    cp "$cfg/authorized_keys" /root/.ssh/authorized_keys
+    chmod 600 /root/.ssh/authorized_keys
+fi
+if [ ! -s "$cfg/host_ed25519" ]; then
+    /usr/bin/dropbearkey -t ed25519 -f /etc/dropbear/hostkey >/dev/null
+    cp /etc/dropbear/hostkey "$cfg/host.tmp"
+    sync
+    mv "$cfg/host.tmp" "$cfg/host_ed25519"
+    sync
+else
+    cp "$cfg/host_ed25519" /etc/dropbear/hostkey
+fi
+chmod 600 /etc/dropbear/hostkey
+echo "FMscope SSH enabled on eth0"
+exec /usr/sbin/dropbear -E -r /etc/dropbear/hostkey -p 10.0.9.126:22
+

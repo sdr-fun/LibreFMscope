@@ -1,0 +1,586 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LibreFMscope 0.9.0-beta.9 · Анализатор FM</title>
+<script>
+(()=>{
+ const url=new URL(location.href);
+ if(url.searchParams.has('lang'))return;
+ let pref;
+ try{pref=localStorage.getItem('scopeLang')}catch{}
+ const lang=['ru','en'].includes(pref)?pref:/^ru(-|$)/i.test(navigator.language)?'ru':'en';
+ if(lang!==document.documentElement.lang){url.searchParams.set('lang',lang);location.replace(url.href)}
+})();
+</script>
+<link rel="stylesheet" href="/panel.css"></head>
+<body><header class="top"><div class="brand">
+<svg viewBox="0 0 42 38" fill="none" stroke="#1b49b6" stroke-width="4" aria-hidden="true"><path d="M2 32H5L11 14L18 32L27 5L35 32H41"/><circle cx="37" cy="8" r="3.5" fill="#df5022" stroke="none"/></svg>
+<div>LibreFM<em>scope</em></div><small>Анализатор радиоэфира</small></div>
+<nav class="toolNav"><button id="openReport">Отчёт PDF</button><button id="openSystem">Система</button><select id="lang" aria-label="Language"><option value="en" lang="en" title="English">EN</option><option value="ru" lang="ru" title="&#1056;&#1091;&#1089;&#1089;&#1082;&#1080;&#1081;">RU</option></select></nav><div class="topright"><span class="build">LibreFMscope 0.9.0-beta.9</span><span id="streamRate"></span><b id="fps">- FPS</b><span class="statuspill bad" id="status">Подключение</span></div></header>
+<main class="wrap">
+<div class="metrics compactmetrics"><div class="dial"><div class="bigfreq"><span id="freq">104.40</span><span>МГц</span></div><div id="currentStationName" class="small-note" style="margin-top:4px">-</div><div id="dialRDS" hidden></div></div>
+<div class="card metric"><div class="lbl">Уровень RF</div><div><span class="val accentBlue" id="power">-</span><span class="unit">dBFS</span></div><canvas aria-hidden="true" id="trend0"></canvas></div>
+<div class="card metric"><div class="lbl">Пик девиации · 2 с</div><div><span class="val accentOrange" id="deviation">-</span><span class="unit">кГц</span></div><div class="dbtrack peakMini"><div class="dbfill L" id="miniDev"></div><i class="dbmarker limit75"></i><i class="dbmarker hold" id="miniHold"></i></div></div>
+<div class="card metric"><div class="lbl">Мощность MPX</div><div><span class="val" id="minutePower">-</span><span class="unit">dBr</span></div><div class="minuteMeta"><span id="minuteWindow">-</span><span class="minuteLine"><i id="minuteFill"></i></span></div></div>
+<div class="card metric"><div class="lbl">Девиация вне ±75 кГц</div><div><span class="val" id="minuteOver">-</span><span class="unit">%</span></div><div class="minuteMeta" id="minuteCount">-</div></div>
+</div>
+<div class="flex monitorbody"><section class="maincol"><div class="card bandcard"><div class="panelhead"><h2><i class="sectionNo">01</i>Панорама FM</h2><span id="bandMode">87,5-108 МГц · dBFS</span><div class="traceTools" data-trace="pan"></div></div>
+<div class="bandrow"><div class="bandmain"><div class="spectrumInteractive"><canvas id="bandChart" class="chart bandplot" tabindex="0" role="button" aria-label="Панорама FM: наведи курсор для частоты, нажми для настройки"></canvas><div class="selectedFrequencyLine" aria-hidden="true"></div><div class="frequencyCursorLine" aria-hidden="true"></div><div class="frequencyCursorLabel" aria-hidden="true"></div></div>
+<div id="stationList" class="stationchips" role="group" aria-label="Найденные частоты"></div>
+<div class="fallPanel">
+<div class="fallBar">
+<label class="fallToggle"><input type="checkbox" role="switch" id="fallEnabled" checked>Водопад</label>
+<label class="speedLabel"><span>Скорость</span><select id="fallSpeed" aria-label="Скорость водопада"><option value="4">0,5×</option><option value="2" selected>1×</option><option value="1">2×</option></select></label>
+<span class="timeKey"></span>
+<span class="powerKey"><span>−96</span><i></i><span>−20 dBFS</span></span>
+</div>
+<div id="bandHistory">
+<div class="fallPlot">
+<div class="ages" aria-hidden="true"><span>0 с</span><span>−5</span><span>−10</span><span>−30</span><span>−60</span></div>
+<canvas id="bandWaterfall" width="1367" height="150" aria-label="Водопад FM. Нажмите для настройки"></canvas>
+<div class="fallCursor" hidden></div><output id="fallReadout" hidden></output>
+</div></div></div></div>
+</div></div>
+<div class="card maininstrument"><div class="panelhead"><h2><i class="sectionNo">02</i>Сигнал MPX</h2><span>19 / 38 / 57 кГц</span></div>
+<div class="instrumentgrid">
+<div class="instrcell mpxplot"><div class="instrtitle fftControls"><span>Спектр MPX</span><div class="traceTools" data-trace="mpx"></div>
+<select id="fftMode" aria-label="MPX FFT"><option value="2048">FFT 2048 · FPGA</option><option value="8192">FFT 8192 · WEB</option></select>
+<select id="fftZoom" aria-label="Полоса MPX"><option value="0">0-100 кГц</option><option value="19">15-23 кГц</option><option value="38">34-42 кГц</option><option value="57">53-61 кГц</option></select><b id="fftStep">125 Гц</b></div><canvas id="mpxChart" class="chart medium"></canvas>
+<details id="pilotHarmonics"><summary>Гармоники пилота H2-H5 <small id="harmState">FFT 8192</small></summary>
+<button type="button" id="harmEnable">Включить FFT 8192</button>
+<div id="harmResults" hidden>
+<table><thead><tr><th>Частота</th><th>дБ от пилота</th><th>Фаза</th><th>Стабильность фазы</th></tr></thead><tbody id="harmBody"></tbody></table>
+<div class="small-note">Среднее за последние 10 с относительно пилота 19 кГц. Чем ближе стабильность к 1, тем устойчивее фаза. На 38 и 57 кГц возможен вклад стереосигнала и RDS.</div>
+</div></details></div>
+<div class="instrcell mpxscope"><div class="instrtitle">MPX · осциллограмма</div><canvas id="waveChart" class="chart short"></canvas></div>
+<div class="instrcell audioscope"><div class="instrtitle">Стерео · L / R</div><canvas id="stereoChart" class="chart short"></canvas><div class="stereoheader"><span><i class="legenddot" style="background:#194ec8"></i>L <b id="leftLevel">-</b></span><span><i class="legenddot" style="background:#df4a19"></i>R <b id="rightLevel">-</b></span><span>L−R <b id="diffLevel">-</b></span></div></div>
+<div class="instrcell mpxmeters"><div class="instrtitle">Контроль MPX</div>
+<div class="mpxitem"><span>Стереобаза L−R / L+R</span><strong id="stereoWidth">-</strong></div>
+<div class="audiochannel"><div class="meterhead"><span><b style="color:#194ec8">L</b> · RMS <span id="leftRMS">-</span></span><span>Peak <b id="leftPeak">-</b> · MAX <b id="leftHold">-</b></span></div><div class="dbtrack"><div id="leftMeter" class="dbfill L"></div><i id="leftPeakMark" class="dbmarker instant"></i><i id="leftHoldMark" class="dbmarker hold"></i></div></div>
+<div class="audiochannel"><div class="meterhead"><span><b style="color:#df4a19">R</b> · RMS <span id="rightRMS">-</span></span><span>Peak <b id="rightPeak">-</b> · MAX <b id="rightHold">-</b></span></div><div class="dbtrack"><div id="rightMeter" class="dbfill R"></div><i id="rightPeakMark" class="dbmarker instant"></i><i id="rightHoldMark" class="dbmarker hold"></i></div></div>
+<div class="mtr-meta"><span>−60</span><span>−40</span><span>−20</span><span>−10</span><span>0 dBFS</span></div><div class="meterkey"><span>RMS · красный пик · синий MAX</span><button type="button" id="resetPeaks">Сброс MAX</button></div>
+<div class="audiochannel devchannel">
+<div class="meterhead"><span>Девиация · кГц</span><span>2 с <b id="dev2s">-</b> · MAX <b id="devMax">-</b></span></div>
+<div class="dbtrack"><div class="dbfill L" id="devMeter"></div><i class="dbmarker limit75"></i><i class="dbmarker instant" id="devHoldMark"></i><i class="dbmarker hold" id="devMaxMark"></i></div>
+<div class="mtr-meta"><span>0</span><span>25</span><span>50</span><b>75</b><span>100</span></div></div>
+<div class="meterhead"><span>Дисбаланс · 3 с</span><strong id="lrValue">-</strong></div>
+<div class="dbtrack balanceTrack"><div id="lrFill"></div><i class="dbmarker hold" style="left:50%"></i></div>
+<div class="mtr-meta"><span>L +6 дБ</span><span>0</span><span>R +6 дБ</span></div>
+<div class="meterhead"><span>Девиация от пилота</span><strong id="pilotLine">-</strong></div>
+<div class="standardmeter pilot" id="pilotGauge"><i class="gaugeNominal" style="left:75%"></i><i id="pilotBar" class="gaugeNeedle"></i></div>
+<div class="mtr-meta"><span>0</span><span>6,0</span><span>6,75 ном.</span><span>7,5</span><span>9 кГц</span></div>
+<div class="gauge-note"><span id="pilotStatus">-</span></div>
+<div class="gauge-note">Девиация пилота · мин / сред / макс <strong id="pilotRange">-</strong></div>
+<div class="meterhead"><span>Девиация от RDS</span><strong id="rdsLine">-</strong></div>
+<div class="standardmeter rds" id="rdsGauge"><i class="gaugeNominal" style="left:33.33%"></i><i id="rdsBar" class="gaugeNeedle"></i></div>
+<div class="mtr-meta"><span>0</span><span>1</span><span>2</span><span>3 тип.</span><span>4</span><span>7,5</span><span>9 кГц</span></div>
+<div class="gauge-note"><span id="rdsStatus"></span></div>
+<div class="mpxitem"><span>Фаза RDS / Pilot</span><strong id="rdsPhase">-</strong></div>
+<div class="mpxitem"><span>L−R сейчас · корреляция</span><strong><span id="balance">-</span> · <span id="correlation">-</span></strong></div>
+</div></div></div>
+<div class="pair secondarypair">
+<div class="card"><div class="panelhead"><h2><i class="sectionNo">03</i>Гистограмма девиации</h2><div class="traceTools" data-trace="hist"></div></div><div class="paneBody"><canvas id="histChart" class="chart medium"></canvas><div class="small-note">Девиация RMS <b id="rms">-</b> кГц</div></div></div>
+<div class="card"><div class="panelhead"><h2><i class="sectionNo">04</i>Спектр канала</h2><span id="rfRange">-</span><div class="traceTools" data-trace="channel"></div></div><div class="paneBody">
+<div class="maskControls"><select id="maskMode" aria-label="Спектральная маска"><option value="gost">ГОСТ Р 51741-2001</option><option value="etsi">ETSI EN 302 018</option><option value="off">Без маски · dBFS</option></select><b id="maskUnit"></b></div><div class="spectrumInteractive"><canvas id="rfChart" class="chart medium" tabindex="0" role="button" aria-label="Спектр RF: наведи курсор для частоты, нажми для настройки"></canvas><div class="selectedFrequencyLine" aria-hidden="true"></div><div class="frequencyCursorLine" aria-hidden="true"></div><div class="frequencyCursorLabel" aria-hidden="true"></div></div><div class="maskNote" id="maskNote"></div>
+<div id="filterCompare" hidden><div class="listenhead">Два фильтра · 1 с</div>
+<div class="guardGrid"><span>Полоса</span><span>Пик</span><span>Вне ±75 кГц, отсч.</span>
+<b>Основная</b><strong id="normalPeak"></strong><span id="normalCount"></span>
+<b>Узкая</b><strong id="narrowPeak"></strong><span id="narrowCount"></span></div>
+<p class="small-note">Параллельная проверка влияния соседних сигналов. В оценку входит основной тракт.</p></div></div></div>
+</div>
+</section><aside class="sidebar">
+<div class="card"><div class="panelhead"><h2>Приёмник</h2><span>RX1</span></div><div class="tuner"><div class="inputrow"><button id="minus" aria-label="На 100 кГц ниже">−</button><input id="mhz" type="number" value="104.40" min="87.5" max="108" step="0.1" aria-label="FM frequency МГц"><button id="plus" aria-label="На 100 кГц выше">+</button><button id="tune">Настроить</button></div>
+<div class="stationStep"><button id="prevStation" disabled title="Предыдущая станция" aria-label="Предыдущая станция">◀ <span>-</span></button><span>Станции</span><button id="nextStation" disabled title="Следующая станция" aria-label="Следующая станция"><span>-</span> ▶</button></div>
+<div class="carrierBox">
+<div><span>Смещение несущей</span><strong id="carrierOffset">-</strong></div>
+<div class="small-note"><span>От настройки RX1, без поправки</span><span id="carrierWindow">-</span></div>
+<div id="carrierRefRow" hidden><span>Оценка по 10 МГц</span><strong id="carrierRef">-</strong></div>
+</div>
+<div class="listenhead"><span>Вход RX1</span><span id="gainRead">-</span></div>
+<div class="rxline"><select id="gainMode" aria-label="Режим усиления" disabled><option value="slow_attack">АРУ · медленная</option><option value="fast_attack">АРУ · быстрая</option><option value="manual">Ручное</option></select>
+<button id="applyGain" disabled>Задать</button></div>
+<div class="manualGain"><div class="listenhead"><label for="gainDB">Усиление</label><output id="gainValue" for="gainDB"></output></div>
+<input type="range" min="-1" max="73" value="0" step="1" id="gainDB" disabled>
+<div class="mtr-meta"><span>−1 дБ</span><span>73 дБ</span></div></div>
+<div id="gainNote" class="small-note"></div><div class="clipNotice" id="clipNotice" hidden>Перегрузка АЦП · уменьшите усиление RX1</div>
+<div class="listenhead"><label for="sensitivity">Порог поиска</label><span id="thresholdRead"></span></div>
+<input type="range" id="sensitivity" min="2" max="16" step="1" value="5" aria-label="Порог над местным шумом">
+<div class="mtr-meta"><span>Слабые сигналы</span><span>Только сильные</span></div>
+<div class="listenbox"><div class="listenhead"><span>Мониторинг</span><span id="listenMode">PCM 64 кГц · 50 мкс</span></div>
+<div class="listenrow"><button id="listenButton">▶ Слушать</button><select id="listenChannels" aria-label="Каналы аудио"><option value="stereo">Stereo (L/R)</option><option value="mono">Mono (L+R)</option><option value="left">Только L</option><option value="right">Только R</option><option value="difference">Разность L−R</option></select><label class="small-note" for="listenVolume">Громкость <output id="volumeText"></output></label><input id="listenVolume" type="range" min="0" max="100" value="75" aria-label="Громкость"></div>
+<div id="listenStatus" class="audioStat">Звук выключен</div><div class="audioStat"><a href="/api/audio-wav?seconds=6" title="Сохранить декодированный стереопоток, 6 секунд">↓ Записать WAV 6 с (L/R)</a></div>
+<details id="aoip" class="aoip"><summary>Livewire / AES67 <span id="txState"></span></summary>
+<form id="txForm">
+<label>Канал<input id="txChannel" type="number" min="1" max="32767" required></label>
+<label>Имя источника<input id="txName" maxlength="96" required autocomplete="off"></label>
+<label class="txWide">Профиль<select id="txProfile"><option value="5">Livewire Standard · 5 мс · ADVT + SAP</option><option value="1">AES67 RTP · 1 мс · SAP</option></select></label>
+<div id="txInfo" class="txWide small-note"></div>
+<div class="txWide small-note">Стерео RX1 · 48 кГц · L24 · локальные часы, без PTP. При обходе звук следует за настройкой.</div>
+<label class="txToggle"><input id="txOn" type="checkbox"> Передача</label><button id="txApply" type="submit" class="primary">Применить</button>
+</form>
+<div id="txStatus" class="txStats" hidden>
+<div><span>Пакеты RTP</span><b id="txCount"></b></div>
+<div><span>Буфер PCM</span><b id="txBuffer"></b></div>
+<div><span>Опоздания · всего</span><b id="txLate"></b></div>
+<div><span>Сбои PCM / RTP</span><b id="txFaults"></b></div>
+<div><span>Объявления</span><b id="txAds"></b></div>
+<div><span>Ошибки сети</span><b id="txErrors"></b></div>
+</div><div class="small-note" id="txBreakdown" hidden></div><a id="txSdp" href="/api/aoip.sdp" hidden>↓ SDP</a>
+<div class="msg" role="status" id="txError"></div></details>
+</div><div class="bandcontrols"><label class="small-note" for="scanEvery">Обход станций</label><button id="scanButton">Измерить станции</button><select id="scanEvery"><option value="0">Вручную</option><option value="120">2 мин</option><option value="300">5 мин</option><option value="600">10 мин</option></select><div id="scanProgress" class="msg">Панорама непрерывная</div></div></div></div>
+<div class="card" id="archive"><div class="panelhead"><h2>Архив эфира</h2><span>MP3 · 80 кбит/с</span></div>
+<div class="arc">
+<div class="small-note" id="archiveMode"></div>
+<div class="recrow"><b>A</b><input type="number" step="0.1" min="87.5" max="108" id="af0" aria-label="Частота A, МГц"><button id="rec0">● Запись</button></div><div class="small-note" id="note0"></div>
+<div class="recrow"><b>B</b><input type="number" step="0.1" min="87.5" max="108" id="af1" aria-label="Частота B, МГц"><button id="rec1">● Запись</button></div><div class="small-note" id="note1"></div>
+<div class="msg" id="archiveMsg" role="status"></div>
+<div class="small-note" id="space"></div><details><summary id="fileCount">Записи на SD</summary><div id="files"></div></details>
+</div></div>
+<div class="card"><div class="panelhead"><h2>Мои станции</h2><span>Сохранено на LibreSDR</span></div>
+<div class="presetbody"><div class="presetlist" id="presetList">Загрузка списка…</div>
+<details class="presetEditor" id="presetEditor"><summary>＋ Добавить / изменить станцию</summary>
+<label>Частота, МГц<input id="presetFreq" type="number" min="87.5" max="108" step="0.1" value="104.4"></label>
+<label>Название<input id="presetName" type="text" maxlength="80" placeholder="Например, Европа Плюс"></label>
+<label>Город / зона приёма<input id="presetCity" type="text" maxlength="80" placeholder="Стрежевой"></label>
+<label>Примечание<input id="presetNote" type="text" maxlength="240" placeholder="Необязательно"></label>
+<div class="presetActions"><button id="presetSave">Сохранить</button><button id="presetClear" type="button">Очистить</button></div>
+</details><div class="msg" id="presetMsg"></div></div></div>
+<div class="card rds-absent" id="rdsCard"><div class="panelhead"><h2>RDS · 57 кГц</h2><span id="rdsSync" class="rdsSync">Ожидание синхронизации</span></div><div id="rdsEmpty">RDS не подтверждён</div><div class="rdsbox">
+<div class="rdsgrid">
+<div class="rdsfield"><div class="desc">PI (CRC)</div><div class="fieldval" id="rdsPI">-</div></div>
+<div class="rdsfield"><div class="desc">PS · название</div><div class="fieldval" id="rdsPS">-</div></div>
+<div class="rdsfield"><div class="desc">PTY</div><div class="fieldval tiny" id="rdsPTY">-</div></div>
+<div class="rdsfield"><div class="desc">TP / TA / M-S</div><div class="fieldval tiny" id="rdsFlags">-</div></div>
+</div>
+<div class="rdswide"><div class="desc">RadioText (2A/2B)</div><div class="rdsvalue" id="rdsRT">-</div></div>
+<div class="rdswide"><div class="desc">Альтернативные частоты · AF</div><div class="rdsvalue" id="rdsAF">-</div></div>
+<div class="rdswide"><div class="desc">Время CT · 4A</div><div class="rdsvalue" id="rdsCT">-</div></div>
+<div class="rdsstats"><span>CRC valid <b id="rdsGood">0</b></span><span>CRC missed <b id="rdsFail">0</b></span><span>Доля CRC-valid <b id="rdsCRC">-</b></span></div>
+<details class="rdsdetails"><summary>Типы групп и последние блоки</summary><div class="rdsmini" id="rdsGroupCounts">Нет принятых групп</div><div class="rdslog" id="rdsRecent">-</div></details>
+<div class="small-note" style="margin-top:9px">Доля CRC-valid считается только после синхронизации - это не BER. При перестройке декодер начинает новый сеанс. <a href="/api/rds" target="_blank" rel="noopener">RDS JSON</a></div>
+</div></div>
+</aside></div>
+<div class="card surveytable"><div class="panelhead"><h2>Измерения всех FM-станций</h2><span id="stationCount">0 частот</span></div><div class="paneBody"><div class="small-note" style="margin-bottom:9px">При обходе измеряются найденные и сохранённые частоты (~3,6 с на станцию); статистика копится между проходами. Нажми на частоту для ручного контроля.</div><div class="tableScroll"><table class="stationTable"><thead><tr><th>МГц</th><th>Станция / город</th><th>▶</th><th>Визиты</th><th>Средний RF · dBFS</th><th>Средний пик девиации · кГц</th><th>L RMS dBFS</th><th>R RMS dBFS</th><th>Девиация от пилота · кГц</th><th>Девиация от RDS · ≈ кГц</th><th>PI</th><th>PS</th><th>Баланс L−R · дБ</th><th>Корреляция L и R</th><th>Последний приём</th></tr></thead><tbody id="recordsBody"><tr><td colspan="15">Запусти обзор диапазона.</td></tr></tbody></table></div></div></div>
+<div class="rxstats"><span id="renderRate">-</span><span id="acquired">-</span><span id="message">Ожидание данных</span></div><footer class="footer">LibreFMscope 0.9.0-beta.9 · Сборка {{REVISION}} · Оценки по цифровому сигналу · RDS в кГц показан приблизительно при подтверждении CRC · Доступ в локальной сети без пароля<div class="authors">Автор проекта - Денис Корякин. <a href="mailto:denis@strezhi.ru">denis@strezhi.ru</a> · Telegram <a href="https://t.me/Denisfk1985" target="_blank" rel="noopener noreferrer">@Denisfk1985</a><br>Программное обеспечение и логика ПЛИС разработаны при участии ИИ GPT.</div></footer>
+</main>
+<dialog id="reportBox" aria-labelledby="reportTitle">
+<div class="toolHeader"><h2 id="reportTitle">Отчёт по радиостанции</h2><button class="dismiss" aria-label="Закрыть">×</button></div>
+<div class="toolBody">
+<div class="toolRow"><b id="reportFreq">-</b><span>RX1 · MPX 256 квыб/с</span></div>
+<div class="reportTabs"><button id="newTab" aria-pressed="true">Замер</button><button id="historyTab" aria-pressed="false">История и сравнение</button></div>
+<div id="historyWarning" role="status"></div>
+<div id="historyPanel" hidden>
+<div class="toolRow"><span id="historyStatus"></span><select id="historyLang" aria-label="Язык отчёта"><option value="ru">PDF · RU</option><option value="en">PDF · EN</option></select></div>
+<div id="historyControls">
+<div class="historyFilter"><input id="historySearch" type="search" placeholder="Частота или название"><button id="swapReports" title="Поменять местами">A ⇄ B</button></div>
+<div class="pickRow"><b>A</b><select id="pickA" aria-label="A"></select><a id="pdfA" download>↓ PDF</a></div>
+<div class="pickRow"><b>B</b><select id="pickB" aria-label="B"></select><a id="pdfB" download>↓ PDF</a></div>
+<div id="compareWarning"></div>
+<div class="compareHelp">Смещение несущей дано без поправки по опоре. Плюс означает частоту выше настройки. Для баланса плюс означает, что левый канал громче. Разность долей указана в процентных пунктах.</div>
+<div id="comparison"></div>
+</div></div>
+<section id="newPanel"><div id="resultAnchor"></div>
+<div id="reportForm">
+<label>Станция<input id="reportStation" placeholder="Из списка станций или RDS" maxlength="70"></label>
+<label>Место приёма<input id="reportSite" placeholder="Город, адрес или пост наблюдения" maxlength="60"></label>
+<label>Профиль оценки качества<select id="reportProfile"><option value="auto">Авто · по наличию пилота</option><option value="stereo">Ожидается стерео</option><option value="mono">Штатное моно</option></select></label>
+<label>Время наблюдения<select id="reportDuration"><option value="60">1 минута · быстрый замер</option><option value="900" selected>15 минут · основной замер</option><option value="3600">1 час · длительный замер</option></select></label>
+<p>Плата измерит уровень RF, смещение частоты, девиацию, мощность MPX, пилот, стереобаланс, RDS и спектр. В PDF войдёт оценка из 10 баллов. Автообход приостановится. Перестройка прервёт замер.</p>
+<button id="reportRun" class="primary">Начать замер</button>
+</div>
+<div id="reportLive" hidden>
+<progress id="reportBar" max="900" value="0"></progress>
+<div class="toolRow"><b id="reportClock"></b><button id="reportStop">Прервать</button></div>
+<p>Можно закрыть вкладку. Плата продолжит измерения. Не меняйте частоту до завершения.</p>
+</div>
+<div id="reportNote" class="warn" role="status"></div>
+<div id="reportResult" hidden><div class="toolRow"><strong>Последний отчёт</strong><select id="pdfLang" aria-label="Язык отчёта"><option value="ru">PDF · RU</option><option value="en">PDF · EN</option></select><a id="reportPDF" download>↓ Скачать PDF</a></div>
+<b id="reportLast"></b><div id="reportSummary"></div><div id="gradeCard" role="status"><div id="gradeMeta"><strong id="reportGrade"></strong><span id="reportProfileName"></span></div><p id="gradeReason"></p></div><details><summary>Как получена оценка</summary><div id="gradeRows"></div><p>Авторская шкала до 10 баллов. Технические параметры зависят от приёма и содержания программы.</p></details>
+<p>Предыдущие замеры доступны в истории.</p></div>
+</section><p class="toolFine">Ориентиры ГОСТ Р 51741-2001 и МСЭ-R SM.1268-5. Диагностика по принятому сигналу без метрологической поверки. Дату и время задаёт ваш компьютер.</p>
+</div></dialog>
+<dialog id="systemBox" aria-labelledby="systemTitle">
+<div class="toolHeader"><h2 id="systemTitle">Система и обновления</h2><button class="dismiss" aria-label="Закрыть">×</button></div>
+<div class="toolBody">
+<div class="toolRow"><b>LibreFMscope 0.9.0-beta.9</b><span id="releaseId"></span></div>
+<p>Автор проекта - Денис Корякин. <a href="mailto:denis@strezhi.ru">denis@strezhi.ru</a> · Telegram <a href="https://t.me/Denisfk1985" target="_blank" rel="noopener noreferrer">@Denisfk1985</a><br>Программное обеспечение и логика ПЛИС разработаны при участии ИИ GPT.</p>
+<section id="timingMonitor" hidden><h3>Опора и время</h3>
+<div class="clockRow"><span>10 MHz</span><b id="refReading"></b></div>
+<div class="clockRow"><span>PPS</span><b id="ppsReading"></b></div>
+<div class="clockRow"><span>ЦАП · 12 бит</span><b id="dacReading"></b></div>
+<p>Показан уход частоты дискретизации за секунду. Оценка смещения несущей по 10 МГц требует от 10 до 60 с устойчивой опоры. Подстройка генератора выключена.</p></section>
+<section id="performancePanel"><h3>Скорость обновления</h3>
+<div class="clockRow"><span>Плата · сформировано кадров</span><b id="sourceRate">-</b></div>
+<div class="clockRow"><span>Браузер · получено кадров</span><b id="inputRate">-</b></div>
+<div class="clockRow"><span>Браузер · отрисовано кадров</span><b id="displayRate">-</b></div>
+<div class="clockRow"><span>Подготовка кадра</span><b id="frameCost">-</b></div>
+<div class="clockRow"><span>Графика</span><b id="graphicsMode">-</b></div>
+</section>
+<h3>Обновить с компьютера</h3>
+<p>Выберите подписанный пакет. Приложение .fmu до 20 МиБ или вся система с ПЛИС .fms до 64 МиБ. Завершите записи A/B, обход и замер.</p>
+<label>Пакет обновления<input type="file" id="updateFile" accept=".fmu,.fms" disabled></label>
+<p id="updateNote" role="status">Проверка версии…</p>
+<progress id="updateProgress" max="100" hidden></progress>
+<button id="updateRun" class="primary" disabled>Установить и перезапустить</button>
+<p class="toolFine">Оставьте вкладку открытой для восстановления настроек. Станции и записи останутся на SD. Не отключайте питание до завершения.</p>
+</div></dialog>
+<script src="/live.js"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);let presets=[],current=null,scan=null,lastFrame='',records=[];let audioGhosts=[],mpxGhosts=[],lastTuneFreq=null;
+// Extensible profile; only Russian normative pilot boundaries are enforced.
+const standardProfiles=Object.freeze({RU:Object.freeze({pilotLo:6,pilotHi:7.5,pilotNom:6.75,source:'Ориентировочная шкала'})});
+const rules=standardProfiles.RU;
+let heldPeaks={left:-120,right:-120};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+// Draw a live vertical frequency cursor on both spectra. Coordinates match
+// basePlot() exactly (46 px left margin, 12 px right margin).
+const spectrumMarks=[];
+function setupFrequencyCursor(id,domain,step){
+ const chart=$(id),box=chart.parentElement;
+ const line=box.querySelector('.frequencyCursorLine'),label=box.querySelector('.frequencyCursorLabel');
+ const selected=box.querySelector('.selectedFrequencyLine');
+ let hovered=null,lastPointer=null;
+ const limits=()=>{
+   if(domain==='band')return [87.5,108];
+   const center=Number(current?.freq??$('mhz').value)||104.4;
+   const span=(Number(current?.rf_span_hz??current?.sample_rate)||768000)/1e6;
+   return [center-span/2,center+span/2];
+ };
+ function position(e){
+   const rect=chart.getBoundingClientRect(),plotLeft=46,plotWidth=rect.width-46-12;
+   const x=e.clientX-rect.left,y=e.clientY-rect.top;
+   if(plotWidth<=0||x<plotLeft||x>rect.width-12||y<14||y>rect.height-27)return null;
+   const [lo,hi]=limits();
+   const raw=lo+(x-plotLeft)/plotWidth*(hi-lo);
+   const freq=Number(clamp(Math.round(raw/step)*step,87.5,108).toFixed(2));
+   const px=plotLeft+((freq-lo)/(hi-lo))*plotWidth;
+   return {freq,px,width:rect.width};
+ }
+ function show(p){
+   hovered=p;
+   if(!p){line.style.display='none';label.style.display='none';return}
+   line.style.left=p.px+'px';line.style.display='block';
+   label.style.left=clamp(p.px,60,p.width-60)+'px';
+   label.textContent=p.freq.toFixed(2)+' МГц';label.style.display='block';
+ }
+ function markSelected(){
+   const [lo,hi]=limits();
+   const rect=chart.getBoundingClientRect(),plotWidth=rect.width-58;
+   const freq=Number(current?.freq??$('mhz').value);
+   const x=46+((freq-lo)/(hi-lo))*plotWidth;
+   selected.style.display=Number.isFinite(x)&&x>=46&&x<=rect.width-12?'block':'none';
+   selected.style.left=x+'px';
+   if(lastPointer)show(position(lastPointer)); // Keep label correct on RF retune/resize.
+ }
+ chart.addEventListener('pointermove',e=>{lastPointer={clientX:e.clientX,clientY:e.clientY};show(position(e))});
+ chart.addEventListener('pointerleave',()=>{lastPointer=null;show(null)});
+ chart.addEventListener('click',e=>{const p=position(e);if(p)tune(p.freq)});
+ chart.addEventListener('keydown',e=>{
+   if(e.key==='Enter'||e.key===' '){e.preventDefault();tune(hovered?.freq??Number(current?.freq??$('mhz').value))}
+ });
+ spectrumMarks.push(markSelected);
+ markSelected();
+}
+function markSpectrumSelection(){for(const update of spectrumMarks)update()}
+
+function showRDS(r,signalState){
+ const view=rdsDisplay(r,signalState,current.freq,performance.now());r=view.data;
+ dialIdentity={freq:current.freq,ps:r.ps||'',pi:r.pi||'',live:view.live,age:view.age};
+ const has=!!r.good_groups;
+const off=!has, acquiring=false;
+$('rdsCard').classList.toggle('rds-absent',off||acquiring);
+setReading($('rdsEmpty'),off?'RDS не подтверждён':'');
+setReading($('rdsSync'),off?'Нет CRC':view.live?'● CRC LOCK':'Память · '+view.age+' с');
+$('rdsSync').style.color=off?'#677082':view.live?'#174abe':'#ac4714';
+setReading($('rdsPI'),r.pi||'-');setReading($('rdsPS'),r.ps||'-');setReading($('rdsRT'),r.radio_text||'-');
+$('rdsPTY').textContent=has?`${r.pty} · ${r.pty_name||''}`:'-';
+$('rdsFlags').textContent=has?`TP ${r.tp?'1':'0'} · TA ${r.ta?'1':'0'} · ${r.music?'Music':'Speech'}`:'-';
+setReading($('rdsAF'),r.af?.length?r.af.map(x=>x.toFixed(1)).join(' · ')+' МГц':'-');
+setReading($('rdsCT'),r.ct||'-');setReading($('rdsGood'),String(r.good_groups||0));setReading($('rdsFail'),String(r.failed_groups||0));setReading($('rdsCRC'),has?Number(r.crc_ok_percent||0).toFixed(1)+' %':'-');
+$('rdsGroupCounts').textContent=Object.keys(r.group_counts||{}).sort().map(k=>`${k}: ${r.group_counts[k]}`).join('  ·  ')||'Нет принятых групп';
+$('rdsRecent').textContent=(r.recent||[]).slice(-8).reverse().map(e=>`${e.type}  ${e.data}`).join('\n')||'-';
+}
+
+function basePlot(id, yMin,yMax,xlabel='',ticks=4){let c=$(id),{x,w,h}=canvas(c),L=46,R=12,T=14,B=27,aw=w-L-R,ah=h-T-B;x.clearRect(0,0,w,h);x.strokeStyle='#d6d9db';x.lineWidth=1;x.fillStyle='#535e70';x.font='11px Consolas, monospace';x.textAlign='right';for(let i=0;i<=ticks;i++){let y=T+i*ah/ticks;x.beginPath();x.moveTo(L,y);x.lineTo(w-R,y);x.stroke();x.fillText((yMax-(yMax-yMin)*i/ticks).toFixed(0),L-9,y+3)}if(xlabel){x.textAlign='center';x.fillStyle='#596476';x.fillText(xlabel,L+aw/2,h-1)}return {x,L,R,T,B,aw,ah,w,h,yMin,yMax}}
+function lineChart(id,points,lo,hi,color,xlabel,fill=false){if(!points?.length)return;let p=basePlot(id,lo,hi,xlabel),{x,L,T,aw,ah}=p;x.save();x.beginPath();x.rect(L,T,aw,ah);x.clip();x.beginPath();points.forEach((y,i)=>{let px=L+(i/(points.length-1))*aw,py=T+(hi-y)/(hi-lo)*ah;if(i===0)x.moveTo(px,py);else x.lineTo(px,py)});if(fill){x.lineTo(L+aw,T+ah);x.lineTo(L,T+ah);x.closePath();let g=x.createLinearGradient(0,T,0,T+ah);g.addColorStop(0,color+'88');g.addColorStop(1,color+'05');x.fillStyle=g;x.fill()}x.strokeStyle=color;x.lineWidth=1.7;x.stroke();x.restore();x.fillStyle='#566379';x.font='11px Consolas, monospace';x.textAlign='center';for(let i=0;i<=5;i++){x.fillText((i*17/5).toFixed(0)+' ms',L+aw*i/5,p.h-11)} }
+
+// Pira-like semi-transparent trace persistence; these are real previous MPX frames.
+function drawWaveOverlay(m){if(offscreen.has('waveChart')){mpxGhosts.length=0;return}const vals=m.waveform;if(!vals?.length)return;let p=basePlot('waveChart',-100,100,'MPX · кГц'),{x,L,T,aw,ah}=p;
+ function trace(v,color,w){x.beginPath();v.forEach((a,i)=>{let xx=L+i*aw/(v.length-1),yy=T+ah*(100-clamp(a,-100,100))/200;if(!i)x.moveTo(xx,yy);else x.lineTo(xx,yy)});x.strokeStyle=color;x.lineWidth=w;x.stroke()}
+ x.save();x.beginPath();x.rect(L,T,aw,ah);x.clip();for(const v of mpxGhosts)trace(v,'#225bc519',1);trace(vals,'#1c53c7',1.5);x.restore();mpxGhosts.push(vals);if(mpxGhosts.length>(lightGraphics?1:6))mpxGhosts.shift();
+}
+function histogram(m){let d=m.histogram;if(!d?.length)return;d=accumulate('hist',d,current.freq,false);if(offscreen.has('histChart'))return;let p=basePlot('histChart',0,100,'|Deviation| кГц'),{x,L,T,aw,ah}=p;let sw=aw/d.length;if(traceLive('hist')&&m.histogram_average?.length===d.length){x.fillStyle='#d5e0f9';for(let i=0;i<d.length;i++){let v=clamp(m.histogram_average[i],0,100);x.fillRect(L+i*sw,T+ah-v/100*ah,Math.max(1,sw-.6),v/100*ah)}}x.fillStyle='#2454c1';for(let i=0;i<d.length;i++){let v=clamp(d[i],0,100);x.fillRect(L+i*sw,T+ah-v/100*ah,Math.max(1,sw-.6),v/100*ah)}x.fillStyle='#566379';x.font='11px Consolas, monospace';x.textAlign='center';for(let j=0;j<=4;j++)x.fillText((j*32).toFixed(0),L+aw*j/4,p.h-12)}
+function drawStereo(m){
+ const l=m.audio_left,r=m.audio_right;if(!l?.length||!r?.length)return;
+ if(offscreen.has('stereoChart')){audioGhosts.length=0;return}
+ audioGhosts.push({l,r});if(audioGhosts.length>(lightGraphics?2:6))audioGhosts.shift();
+ let p=basePlot('stereoChart',-45,45,'Аудио · 24 мс');let{x,L,T,aw,ah}=p;
+ function trace(v,color,width=1.3){x.beginPath();v.forEach((a,i)=>{let xx=L+aw*i/(v.length-1),yy=T+ah*(45-clamp(a,-45,45))/90;if(!i)x.moveTo(xx,yy);else x.lineTo(xx,yy)});x.strokeStyle=color;x.lineWidth=width;x.stroke()}
+ x.save();x.beginPath();x.rect(L,T,aw,ah);x.clip();for(let j=0;j<audioGhosts.length-1;j++){trace(audioGhosts[j].l,'#194ec819');trace(audioGhosts[j].r,'#df4a1919')}trace(l,'#194ec8',1.4);trace(r,'#df4a19',1.4);x.restore();
+ setReading($('leftLevel'),(m.audio_left_rms_dbfs??-120).toFixed(1)+' dBFS');setReading($('rightLevel'),(m.audio_right_rms_dbfs??-120).toFixed(1)+' dBFS');setReading($('diffLevel'),(m.stereo_diff_percent??0).toFixed(1)+' %');
+}
+function updateRecords(){const t=$('recordsBody');if(!t)return;t.replaceChildren();$('stationCount').textContent=records.length+' частот';if(!records.length){t.innerHTML='<tr><td colspan="15">Нет станций: добавь частоты вручную или запусти обзор.</td></tr>';return}
+for(const q of records){const tr=document.createElement('tr');const show=(v,d=1)=>Number.isFinite(v)?v.toFixed(d):'-';const known=!!q.frames;let cells=[show(q.freq,1),q.name?`${q.name}${q.city?' · '+q.city:''}`:'-',String(q.visits||0),known?show(q.rf_level_avg):'-',known?show(q.peak_deviation_avg):'-',known?show(q.audio_left_rms_avg_dbfs):'-',known?show(q.audio_right_rms_avg_dbfs):'-',known?show(q.pilot_avg*.75,2):'-',known&&q.rds_status==='decoded'?'~'+show(q.rds_avg*.75,2):'-',q.rds_pi||'-',q.rds_ps||'-',known?show(q.stereo_balance_avg,1):'-',known?show(q.stereo_corr_avg,2):'-',q.last_seen?(q.last_seen.startsWith('1970')?'-':new Date(q.last_seen).toLocaleTimeString('ru-RU')):'-'];
+for(let i=0;i<cells.length;i++){let td=document.createElement('td');if(i===0){let b=document.createElement('button');b.textContent=cells[i];b.onclick=()=>tune(q.freq);td.append(b)}else td.textContent=cells[i];if(i===7&&known&&q.pilot_avg*.75>=1.25&&(q.pilot_avg*.75<rules.pilotLo||q.pilot_avg*.75>rules.pilotHi))td.className='warn';tr.append(td);if(i===1){let listenCell=document.createElement('td');let listenBtn=document.createElement('button');listenBtn.textContent='▶';listenBtn.title='Настроить частоту и включить аудио';listenBtn.onclick=async()=>{await tune(q.freq);if(!audioPlaying)await startAudio()};listenCell.append(listenBtn);tr.append(listenCell)}}t.append(tr)}
+}
+async function refreshRecords(){try{let r=await fetch('/api/stations',{cache:'no-store'});if(!r.ok)return;let j=await r.json();records=j.stations||[];updateRecords()}catch(e){console.debug('station records',e)}}
+let dialIdentity=null,nextLabels=0;
+function updateCurrentStationLabel(){
+ const mhz=Number(current?.freq??$('mhz').value),q=presets.find(p=>Math.abs(p.freq-mhz)<0.001);
+ const r=dialIdentity?.freq===mhz?dialIdentity:null;
+ const local=q?q.name+(q.city?' · '+q.city:''):'';
+ const radio=r?.ps?'RDS · '+r.ps:r?.pi?'PI · '+r.pi:'';
+ const label=radio+(radio&&!r.live?' · Память '+r.age+' с':'');
+ const display=$('currentStationName'),tag=$('dialRDS');
+ display.textContent=local||label||'Без названия';
+ display.title=display.textContent;
+ tag.hidden=!local||!label;
+ tag.textContent=tag.hidden?'':label;
+ tag.title=label;
+}
+function clearPresetEditor(){$('presetFreq').disabled=false;$('presetFreq').value=Number(current?.freq||104.4).toFixed(1);$('presetName').value='';$('presetCity').value='';$('presetNote').value='';$('presetMsg').textContent='Записи сохраняются на плате.'}
+function editPreset(p){$('presetEditor').open=true;$('presetFreq').value=p.freq.toFixed(1);$('presetFreq').disabled=true;$('presetName').value=p.name;$('presetCity').value=p.city||'';$('presetNote').value=p.note||'';$('presetName').focus()}
+function updatePresetList(){let list=$('presetList');list.replaceChildren();if(!presets.length){list.textContent='Список пуст. Добавь первую станцию.';return}for(const p of presets){const row=document.createElement('div');row.className='presetrow';let tuneButton=document.createElement('button');tuneButton.className='presetTune';let n=document.createElement('b');n.textContent=p.freq.toFixed(1)+' · '+p.name;let city=document.createElement('small');city.textContent=p.city||p.note||'Нажми, чтобы настроиться';tuneButton.append(n,city);tuneButton.onclick=()=>tune(p.freq);let edit=document.createElement('button');edit.className='presetEdit';edit.textContent='✎';edit.title='Редактировать';edit.onclick=()=>editPreset(p);let del=document.createElement('button');del.className='presetDelete';del.textContent='×';del.title='Удалить из списка';del.onclick=async()=>{if(!confirm(`Удалить «${p.name}» (${p.freq.toFixed(1)} МГц) из базы? Измерения останутся.`))return;try{let r=await fetch('/api/presets?freq='+encodeURIComponent(p.freq),{method:'DELETE'}),j=await r.json();if(!r.ok)throw Error(j.error);await refreshPresets();await refreshRecords();$('presetMsg').textContent='Запись удалена.'}catch(e){$('presetMsg').textContent='Ошибка: '+e.message}};row.append(tuneButton,edit,del);list.append(row)}updateCurrentStationLabel()}
+async function refreshPresets(){let r=await fetch('/api/presets',{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);let data=await r.json();presets=data.stations||[];updatePresetList()}
+$('presetSave').onclick=async()=>{let p={freq:Number($('presetFreq').value),name:$('presetName').value,city:$('presetCity').value,note:$('presetNote').value};try{await post('/api/presets',p);$('presetEditor').open=false;clearPresetEditor();await refreshPresets();await refreshRecords();$('presetMsg').textContent='✓ Станция сохранена.'}catch(e){$('presetMsg').textContent='Не сохранено: '+e.message}};
+$('presetClear').onclick=()=>clearPresetEditor();
+// A refresh can arrive between pointerdown and click. Keep the actual button
+// (including focus) and defer reordering until the pointer gesture ends.
+let heldStation=null,stationRefresh=false;
+$('stationList').addEventListener('pointerdown',e=>{
+ if(e.target.closest('.station'))heldStation=e.pointerId
+});
+function releaseStation(e){
+ if(heldStation===null||(e.pointerId!=null&&heldStation!==e.pointerId))return;
+ heldStation=null;
+ if(stationRefresh)setTimeout(updateStations,60)
+}
+window.addEventListener('pointerup',releaseStation,true);
+window.addEventListener('pointercancel',releaseStation,true);
+window.addEventListener('blur',releaseStation);
+function updateStations(){
+ if(heldStation!==null){stationRefresh=true;return}
+ stationRefresh=false;
+ const list=$('stationList'),pts=stationCandidates(scan?.points||[]);
+ stationSteps(pts);
+ if(!pts.length){
+   const el=document.createElement('div');el.className='msg';
+   el.textContent=scan?.scanning?'Идёт обзор/измерение станций…':(scan?.points?.length?'Явных пиков пока не найдено (зависит от усиления и антенны).':'Ожидание спектра…');
+   list.replaceChildren(el);return
+ }
+ const keys=new Set(pts.map(p=>p.freq.toFixed(2)));
+ const buttons=new Map();
+ for(const el of Array.from(list.children)){
+   if(!keys.has(el.dataset.mhz))el.remove();
+   else buttons.set(el.dataset.mhz,el)
+ }
+ pts.forEach((p,i)=>{
+   const key=p.freq.toFixed(2);
+   let b=buttons.get(key);
+   if(!b){
+      b=document.createElement('button');b.className='station';b.dataset.mhz=key;
+      b.append(document.createElement('b'));
+      b.firstChild.textContent=p.freq.toFixed(1);
+      b.onclick=()=>tune(Number(key));
+      list.insertBefore(b,list.children[i]||null)
+   }
+   b.classList.toggle('picked',Math.abs(p.freq-current?.freq)<.001);
+   b.classList.toggle('weak',p.above<9);
+   const named=presets.find(x=>Math.abs(x.freq-p.freq)<.001);
+   b.title=(named?.name||'Кандидат')+' · +'+p.above.toFixed(1)+' дБ над фоном · '+p.level.toFixed(1)+' dBFS';
+ });
+ layoutStations()
+}
+async function post(path,data){let r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data||{})});let j=await r.json();if(!r.ok)throw Error(translated(j.error)||'HTTP '+r.status);return j}
+let tunePromise=null, nextTuneFreq=null;
+async function tune(mhz){
+ const f=Number(mhz);if(!Number.isFinite(f)||f<87.5||f>108)return;
+ nextTuneFreq=f;
+ // Collapses rapid successive clicks; last requested station wins.
+ if(tunePromise)return tunePromise;
+ tunePromise=(async()=>{
+   let result=true;
+   $('tune').disabled=true;
+   try{
+     while(nextTuneFreq!==null){
+       let target=nextTuneFreq;nextTuneFreq=null;
+       audioResetBuffer();
+       setReading($('message'),'Настраиваем '+target.toFixed(2)+' МГц…');
+       try{
+         await post('/api/tune',{mhz:target});
+         $('mhz').value=target.toFixed(2);
+         current={...current,freq:target};
+         lastFrame='';audioGhosts=[];mpxGhosts=[];
+         markSpectrumSelection();updateCurrentStationLabel();stationSteps();
+         setReading($('message'),'Частота установлена: '+target.toFixed(2)+' МГц');
+       }catch(e){setReading($('message'),'Ошибка перестройки: '+e.message);result=false}
+     }
+   } finally{$('tune').disabled=false;tunePromise=null}
+   return result;
+ })();
+ return tunePromise;
+}
+setupFrequencyCursor('bandChart','band',.1);setupFrequencyCursor('rfChart','rf',.05);
+$('tune').onclick=()=>tune($('mhz').value);$('mhz').addEventListener('keydown',e=>{if(e.key==='Enter')tune($('mhz').value)});document.querySelectorAll('[data-freq]').forEach(b=>b.onclick=()=>tune(b.dataset.freq));
+$('scanButton').onclick=async()=>{try{if(scan?.scanning){await fetch('/api/scan',{method:'DELETE'});$('scanProgress').textContent='Останавливаем обзор…';return}await post('/api/scan');$('scanProgress').textContent='Обзор диапазона запущен…'}catch(e){$('scanProgress').textContent='Ошибка: '+e.message}};
+$('scanEvery').onchange=async()=>{let v=+$('scanEvery').value;try{await post('/api/scan-settings',{interval_seconds:v});$('scanProgress').textContent=v?'Автообзор настроен: каждые '+v/60+' мин; при сканировании приём станции временно прерывается.':'Автообзор выключен.'}catch(e){$('scanProgress').textContent='Ошибка настройки: '+e.message}};
+function render(st){try{
+ frameStart=performance.now();
+ const changed=lastTuneFreq!==st.freq;
+ current=st;
+ if(marksDirty||changed){markSpectrumSelection();marksDirty=false}
+ if(lastTuneFreq!==current.freq){if(document.activeElement!==$('mhz'))$('mhz').value=current.freq.toFixed(2);document.querySelectorAll('.station').forEach(el=>el.classList.toggle('picked',Math.abs(Number(el.dataset.mhz)-current.freq)<.001));audioGhosts=[];mpxGhosts=[];lastFrame='';heldPeaks={left:-120,right:-120};lastTuneFreq=current.freq;stationSteps()}let m=current.measurements||{};
+ const slow=changed||frameStart>=nextLabels||!st.streaming;
+ if(slow){showRDS(m.rds,m.rds_signal_state||'absent');nextLabels=frameStart+150}
+ let live=current.streaming&&current.iq_chunks>0&&current.iq_age_ms>=0&&current.iq_age_ms<4000,s=$('status');s.className='statuspill'+(current.scanning?' scanning':live?'':' bad');const statusMessage=`<span class="dot"></span>${current.demo?'DEMO':current.scanning?'ОБХОД':live?'LIVE':current.streaming&&current.iq_chunks===0?'WAITING IQ':current.streaming?'IQ STALLED':'OFFLINE'}`;
+if(statusMessage!==s.innerHTML)s.innerHTML=statusMessage;
+showInstrument(m,live);
+
+const hasFrame=!!m.updated;
+for (const [side,key] of [['left','audio_left'],['right','audio_right']]) {
+ const rms=Number(m[key+'_rms_dbfs']??-120), peak=Number(m[key+'_peak_dbfs']??-120);
+ if(hasFrame && Number.isFinite(peak))heldPeaks[side]=Math.max(heldPeaks[side],peak);
+ $(side+'RMS').textContent=hasFrame?rms.toFixed(1):'-';
+ $(side+'Peak').textContent=hasFrame?peak.toFixed(1):'-';
+ $(side+'Hold').textContent=hasFrame?heldPeaks[side].toFixed(1):'-';
+ const dbPos=db=>clamp((db+60)/60*100,0,100);
+ $(side+'Meter').style.width=(hasFrame?dbPos(rms):0)+'%';
+ $(side+'PeakMark').style.left=(hasFrame?dbPos(peak):0)+'%';
+ $(side+'HoldMark').style.left=(hasFrame?dbPos(heldPeaks[side]):0)+'%';
+}
+const pilotKHz=Number(m.pilot_percent||0)*.75;
+const rdsKHz=Number(m.rds_subcarrier_percent||0)*.75;
+const rdsState=m.rds_signal_state||'absent';
+const rdsReady=hasFrame&&rdsState==='decoded'&&!!m.rds?.synced&&Number(m.rds.good_groups)>0;
+const rdsOff=!rdsReady;
+$('rdsGauge').classList.toggle('is-off',rdsOff);
+$('rdsGauge').classList.remove('is-acquiring');
+$('rdsLine').classList.toggle('rds-muted-label',!rdsReady);
+const pilotPresent=hasFrame&&pilotKHz>=1.25;
+$('pilotGauge').classList.toggle('is-off',!pilotPresent);
+setReading($('pilotStatus'),!hasFrame?'-':!pilotPresent?'○ Пилот не обнаружен (возможно моно)':(pilotKHz>=rules.pilotLo&&pilotKHz<=rules.pilotHi)?'● В диапазоне':'● За пределами диапазона');
+$('pilotStatus').style.color=!pilotPresent?'#647081':(pilotKHz<rules.pilotLo||pilotKHz>rules.pilotHi)?'#c23b12':'#1b4bb8';
+setReading($('rdsStatus'),rdsReady?'● CRC':'');
+$('rdsStatus').style.color=rdsReady?'#1b4bb8':'#777e8d';
+setReading($('pilotLine'),pilotPresent?pilotKHz.toFixed(2)+' кГц · '+Number(m.pilot_percent).toFixed(2)+'% от 75 кГц':'-');
+setReading($('rdsLine'),rdsReady?'≈'+rdsKHz.toFixed(2)+' кГц':'-');
+$('pilotBar').style.left=pilotPresent?clamp(pilotKHz/9*100,0,100)+'%':'0%';
+$('rdsBar').style.left=rdsReady?clamp(rdsKHz/9*100,0,100)+'%':'0%';
+setReading($('pilotRange'),hasFrame?[m.pilot_min,m.pilot_average,m.pilot_max].map(v=>(Number(v||0)*.75).toFixed(2)).join(' / ')+' кГц':'-');
+const rdsLocked=rdsState==='decoded' && !!m.rds?.synced && Number(m.rds.good_groups||0)>0 && Number.isFinite(m.rds_phase_deg) && pilotKHz>4;
+setReading($('rdsPhase'),rdsLocked?Number(m.rds_phase_deg).toFixed(1)+'°':'-');
+if(slow){setReading($('freq'),current.freq.toFixed(2));updateCurrentStationLabel()}setReading($('power'),m.updated?m.power_dbfs.toFixed(1):'-');setReading($('rms'),m.updated?m.dev_rms_khz.toFixed(1):'-');
+setReading($('balance'),m.updated&&m.pilot_percent>2?m.stereo_balance_db.toFixed(2)+' dB':'-');setReading($('stereoWidth'),m.updated?Number(m.stereo_width_db??-80).toFixed(1)+' dB':'-');setReading($('correlation'),m.updated?m.stereo_correlation.toFixed(3):'-');if(slow)$('acquired').textContent=m.updated?'Кадр в '+new Date().toLocaleTimeString('ru-RU'):'-';
+setReading($('streamRate'),current.demo?'Тестовый сигнал':'RX1 · 30,72 Мвыб/с');
+setReading($('bandMode'),current.demo?'87,5-108 МГц · dBFS':'87,5-108 МГц · 7,5 кГц/бин · dBFS');
+setReading($('rfRange'),'±'+Math.round(current.rf_span_hz/2000)+' кГц');
+setReading($('message'),translated(current.error)||(!live?'Ожидание данных':current.demo?'Программный генератор':'АЦП · отсчёты на пределе с запуска · '+current.clips));
+clipIndicator(current.clips,live&&!current.demo);
+if(!live)$('status').textContent='НЕТ ДАННЫХ';
+if(audioPlaying){setReading($('listenStatus'),current.scanning?'Обход станций':(audioHasData?'▶ PCM L/R · '+(audioRate/1000).toFixed(1)+' кГц · 50 мкс':'Ожидание аудиопотока…'));}
+if(m.updated&&m.updated!==lastFrame){
+ lastFrame=m.updated;meters(m);trends(m);scanDraw();channelPlot(m);histogram(m);drawMPX(m);drawWaveOverlay(m);drawStereo(m);rate(m)
+}
+}catch(e){console.error(e);setReading($('message'),e.message)}}
+async function refreshScan(){
+ try{
+   const r=await fetch('/api/scan',{cache:'no-store'});scan=await r.json();
+   if(document.activeElement!==$('scanEvery'))$('scanEvery').value=String(scan.interval_seconds??0);
+   $('scanButton').textContent=scan.scanning?'■ Остановить · '+scan.progress+'%':'Измерить станции';
+   $('scanProgress').textContent=translated(scan.error)|| (scan.scanning?'Измерение '+(scan.survey_freq||0).toFixed(1)+' МГц':scan.stage==='interrupted'?'Обход прерван':'Обход меняет частоту основного приёмника. Запись A и B продолжается.');
+   updateStations()
+ }catch(e){$('scanProgress').textContent=e.message}
+}
+$('resetPeaks').addEventListener('click',()=>{heldPeaks={left:-120,right:-120};meterState=null});
+// Playback is user-initiated. ScriptProcessorNode works on local HTTP without
+// HTTPS/AudioWorklet; it is intentionally only for LAN playback. The server
+// sends little-endian signed 16-bit interleaved stereo at its native PCM rate.
+let audioPlaying=false, audioCtx=null, audioSock=null, audioProcessor=null, audioGain=null;
+let audioRate=64000, audioHasData=false, audioStart=false, audioRead=0, audioWrite=0;
+const audioCapacity=131072, audioRing=new Float32Array(audioCapacity*2);
+function audioResetBuffer(){audioRead=0;audioWrite=0;audioStart=false;audioHasData=false}
+function audioAppend(bytes){
+  let dv=new DataView(bytes), n=Math.floor(bytes.byteLength/4);
+  if(n>audioCapacity){n=audioCapacity;bytes=bytes.slice(bytes.byteLength-n*4);dv=new DataView(bytes)}
+  for(let i=0;i<n;i++){
+    let pos=((audioWrite+i)%audioCapacity)*2;
+    audioRing[pos]=dv.getInt16(i*4,true)/32768;
+    audioRing[pos+1]=dv.getInt16(i*4+2,true)/32768;
+  }
+  audioWrite+=n;audioHasData=true;
+  if(audioWrite-audioRead>audioRate*1.0){audioRead=Math.max(0,audioWrite-audioRate*.25);audioStart=false}
+}
+function fillAudio(e){
+  const oL=e.outputBuffer.getChannelData(0),oR=e.outputBuffer.getChannelData(1);
+  const ratio=audioRate/audioCtx.sampleRate, mode=$('listenChannels').value;
+  if(!audioStart && (audioWrite-audioRead)>=audioRate*.22){audioStart=true;audioRead=Math.max(0,audioWrite-audioRate*.22)}
+  for(let i=0;i<oL.length;i++){
+    if(audioStart && audioWrite-audioRead>2){
+      let x=Math.floor(audioRead), frac=audioRead-x;
+      const sample=(n,ch)=>audioRing[((n%audioCapacity+audioCapacity)%audioCapacity)*2+ch];
+      // Four-point cubic interpolation reduces the additional high-end loss
+      // of linear resampling when the browser uses 44.1/48 кГц hardware.
+      const interp=ch=>{let a=sample(x-1,ch),b=sample(x,ch),c=sample(x+1,ch),d=sample(x+2,ch);return b+0.5*frac*(c-a+frac*(2*a-5*b+4*c-d+frac*(3*(b-c)+d-a)))};
+      let l=interp(0),r=interp(1);
+      // These modes are diagnostic: they do not change the RF/DSP stream.
+      if(mode==='mono')l=r=(l+r)*.5;
+      else if(mode==='left')r=l;
+      else if(mode==='right')l=r;
+      else if(mode==='difference'){const d=l-r;l=d;r=d;}
+      oL[i]=l;oR[i]=r;audioRead+=ratio;
+    }else{oL[i]=0;oR[i]=0;audioStart=false}
+  }
+}
+async function startAudio(){
+  if(audioPlaying)return;
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC){setReading($('listenStatus'),'В этом браузере не поддерживается Web Audio');return}
+  try{
+    audioResetBuffer();audioCtx=new AC();audioGain=audioCtx.createGain();audioGain.gain.value=Number($('listenVolume').value)/100;
+    audioProcessor=audioCtx.createScriptProcessor(2048,0,2);
+    audioProcessor.onaudioprocess=fillAudio;
+    audioProcessor.connect(audioGain);audioGain.connect(audioCtx.destination);
+    await audioCtx.resume();
+    audioPlaying=true;$('listenButton').classList.add("on");$('listenButton').textContent='■ Стоп';setReading($('listenStatus'),'Подключение PCM…');
+    const url=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/api/audio';
+    let ws=new WebSocket(url);audioSock=ws;ws.binaryType='arraybuffer';
+    ws.onmessage=e=>{
+      if(typeof e.data==='string'){
+        try{let f=JSON.parse(e.data);if(f.type==='format'&&f.channels===2&&f.codec==='pcm_s16le'&&f.sample_rate>15000&&f.sample_rate<100000){audioRate=f.sample_rate;$('listenMode').textContent=(audioRate/1000).toFixed(1)+' кГц · 50 мкс'}}catch(err){console.warn('audio format',err)}
+      }else if(e.data instanceof ArrayBuffer){audioAppend(e.data)}
+    };
+    ws.onerror=()=>{setReading($('listenStatus'),'Ошибка WebSocket · проверь /api/audio-info')};
+    ws.onclose=()=>{if(audioPlaying&&audioSock===ws){stopAudio();setReading($('listenStatus'),'Аудиосоединение закрыто')}};
+  }catch(err){stopAudio();setReading($('listenStatus'),'Не удалось запустить звук: '+err.message)}
+}
+function stopAudio(){
+  audioPlaying=false;$('listenButton').classList.remove("on");audioResetBuffer();$('listenButton').textContent='▶ Слушать';
+  const ws=audioSock;audioSock=null;if(ws){ws.onclose=null;ws.close()}
+  if(audioProcessor){audioProcessor.disconnect();audioProcessor.onaudioprocess=null;audioProcessor=null}
+  if(audioGain){audioGain.disconnect();audioGain=null}
+  if(audioCtx){const c=audioCtx;audioCtx=null;c.close().catch(()=>{})}
+  setReading($('listenStatus'),'Звук выключен');
+}
+$('listenButton').onclick=()=>audioPlaying?stopAudio():startAudio();
+// Restore before creating any audio nodes. Zero is a valid, intentional level.
+const volume=$('listenVolume');
+function restoreVolume(){
+  let saved=null;
+  try{saved=localStorage.getItem('scopeVolume')}catch{}
+  if(saved!==null&&saved!==''&&Number.isFinite(+saved))volume.value=clamp(+saved,0,100);
+  showVolume()
+}
+function showVolume(){
+  $('volumeText').textContent=volume.value+'%';
+  if(audioGain)audioGain.gain.value=+volume.value/100
+}
+volume.oninput=volume.onchange=()=>{
+  showVolume();
+  try{localStorage.setItem('scopeVolume',volume.value)}catch{}
+};
+restoreVolume();
+window.addEventListener('pageshow',restoreVolume);
+window.addEventListener('storage',e=>{if(e.key==='scopeVolume')restoreVolume()});
+
+startMonitor()
+</script></body></html>
+

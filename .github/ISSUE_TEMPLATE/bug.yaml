@@ -1,0 +1,50 @@
+name: "Bug report / Ошибка"
+description: "Describe a repeatable problem. Опишите, как повторить ошибку."
+title: "[Bug] "
+body:
+  - type: input
+    id: version
+    attributes:
+      label: "Version and build / Версия и сборка"
+      description: "System → Build / Система → Сборка"
+      placeholder: "0.9.0-beta.9, 139"
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: "Board, clock and card / Плата, опора и карта"
+      placeholder: "LibreSDR Rev.5, 40 MHz, FAT32"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: "Area / Раздел"
+      options:
+        - "Boot or update / Загрузка или обновление"
+        - "Browser and display / Браузер и графики"
+        - "FM, stereo, RDS / Приём"
+        - "Recording / Архив"
+        - "Livewire, SAP, RTP"
+        - "Measurements or PDF / Измерение или PDF"
+        - "Other / Другое"
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: "Steps / Шаги для повторения"
+      description: "Include settings and frequency. Укажите настройки и частоту."
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: "Expected and observed / Что ожидалось и что произошло"
+      description: "Please omit passwords, recordings and personal data. Не прикладывайте пароли, записи и личные данные."
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: "Diagnostics / Диагностика"
+      description: "Browser, board/input/display FPS, gain, FFT size, archive and RTP counters. Браузер, три значения FPS, усиление, FFT, счётчики архива и RTP."

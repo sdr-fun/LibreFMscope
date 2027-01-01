@@ -1,0 +1,6 @@
+the_ROM_image:
+{
+    [bootloader] board/stock/fsbl.elf
+    board/system_top.bit
+    board/stock/u-boot.elf
+}
