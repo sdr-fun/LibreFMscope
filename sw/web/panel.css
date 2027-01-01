@@ -368,4 +368,50 @@ p.toolFine{font-size:12px}
 #refClock{flex-wrap:wrap;gap:4px 10px}
 #refLED{margin-left:4px;font-size:12px;color:var(--muted)}
 #refLED.present{color:var(--blue);font-weight:600}
+#clockControls{border-top:1px solid var(--rule);margin-top:12px;padding-top:3px}
+#clockControls .clockRow{gap:6px;flex-wrap:wrap}
+#clockControls .clockRow b{font:600 13px var(--mono);text-align:right}
+#clockForm{margin:13px 0 8px}
+.clockInput,.clockActions{display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap}
+#clockSlider{flex:1;min-width:80px;accent-color:var(--blue)}
+#clockCode{width:88px;font:600 15px var(--mono);text-align:center}
+.clockActions button{flex:1 1 auto;padding-inline:9px}
+#clockWarning{color:#a73510}
+#clockWarning:empty{display:none}
 #timingMonitor #refLEDNote{font-size:12px;margin:6px 0}
+
+/* Station and clock share one fixed-height strip, including narrow windows. */
+.dial{container-type:inline-size;display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:8px;align-items:center;padding:11px clamp(10px,1.3vw,21px)}
+.dialMain{min-width:0}
+.dialMain #currentStationName,.dialMain #dialRDS{text-align:left;white-space:nowrap;line-height:16px}
+.dialMain #freq{font-size:clamp(25px,14cqw,60px);letter-spacing:-.055em}
+.bigfreq span+span{font-size:clamp(10px,4cqw,16px);margin-left:5px}
+.dialLive{display:grid;gap:6px;justify-items:end;align-content:center;white-space:nowrap;font:600 clamp(11px,3.8cqw,15px)/1.1 var(--mono)}
+.dialLive button{border:0;background:transparent;color:inherit;padding:0;line-height:1.15;height:auto}
+#dialTime{font:600 clamp(16px,5.6cqw,23px)/1 var(--mono);letter-spacing:.02em}
+#dialOffset{cursor:help;color:#fff}
+#dialOffset[data-raw=true]{color:#ffe7b0}
+#dialLock{font:600 clamp(10px,3.1cqw,12px)/1.15 'Segoe UI',sans-serif;padding:3px 7px;border-radius:4px;background:#ffffff24}
+#dialLock[data-state=lock]{background:#bbffcc;color:#07552e}
+#dialLock[data-state=wait]{background:#ffebbe;color:#663c09}
+#dialLock:hover,#dialTime:hover{text-decoration:underline}
+@container(max-width:230px){.dialMain #freq{font-size:24px}.bigfreq span+span{display:block;margin:2px 0}.dialLive{gap:4px}}
+@media(min-width:761px) and (max-width:1050px){.metrics{grid-template-columns:1.9fr repeat(4,minmax(0,1fr))}}
+#manageOutputs{font-size:13px;font-weight:600;background:none;border:0;padding:0;color:var(--blue)}
+#clockDetails,#timePanel{margin-top:12px}
+#timePanel{border-top:1px solid var(--rule);padding-top:12px}
+#clockDetails p,#timePanel p{margin:7px 0 0;font-size:12px}
+#timeSource{color:var(--muted);font:12px var(--mono);margin-left:7px}
+#timeSave{margin-top:12px}
+#timePanel .clockRow,#timingMonitor .clockRow{flex-wrap:wrap;gap:4px}
+#timePanel b,#timingMonitor b{font-size:13px;overflow-wrap:anywhere}
+#clockPhase[data-lock=true],#timeSource[data-synced=true]{color:#087344}
+#timeMessage.warn{color:#ae340f}
+.txCaption{margin:10px 0 5px}
+#txSources{display:grid;gap:4px}
+#txSources button{display:grid;align-items:center;grid-template-columns:32px 1fr auto;gap:6px;padding:7px 9px;text-align:left;font:12px var(--mono)}
+#txSources button[aria-pressed=true]{color:var(--blue);background:#edf3ff;border-color:#99b2ee}
+#txSources strong{font:600 12px var(--mono)}
+#txSources button[data-live=true] strong{color:#087344}
+#txState{display:block;margin:5px 0 0;line-height:1.45;white-space:pre-line}
+#txOn{accent-color:var(--blue)}

@@ -26,7 +26,10 @@ with tempfile.TemporaryDirectory() as tmp:
         if split:
             fs.makedir('data')
             fs.writebytes('FMSDATA.TAG',b'FMscope-v1\n')
+        template=sd.parent/'build/IP.txt'
+        if template.is_file():fs.writebytes('IP.txt',template.read_bytes())
         case=os.environ.get('TEST_NETWORK')
+        if case=='file':fs.writebytes('IP.txt',b'\xef\xbb\xbf# optional\r\n192.168.26.73\r\n')
         if case in ('legacy','static') and not split:
             fs.makedir('data')
             fs.makedir('data/archive')

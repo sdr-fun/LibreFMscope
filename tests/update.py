@@ -15,7 +15,7 @@ with tempfile.TemporaryDirectory(dir=src/'work') as tmp:
         (root/name).mkdir()
     shutil.copytree(src/'board/stock',root/'board/stock')
     shutil.copytree(src/'sd',root/'sd')
-    for f in ['linux/init','linux/initial-shadow','linux/passwd','linux/ssh-start','linux/dhcp-event','build/image.py']:
+    for f in ['build/IP.txt','linux/init','linux/initial-shadow','linux/passwd','linux/ssh-start','linux/dhcp-event','build/image.py']:
         shutil.copyfile(src/f,root/f)
     old=src/'sw/update.go'
     code=old.read_text(encoding="utf-8-sig")

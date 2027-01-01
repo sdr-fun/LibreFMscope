@@ -12,7 +12,7 @@ import (
 )
 
 const mpxRate = 256000
-const publicVersion = "0.9.0-beta.11"
+const publicVersion = "0.9.0-beta.12"
 const projectAuthor = "Автор проекта - Денис Корякин"
 const projectCredit = "Программное обеспечение и логика ПЛИС разработаны при участии ИИ GPT."
 const projectTelegram = "@Denisfk1985"
@@ -207,7 +207,11 @@ func (s *State) surveyAPI(w http.ResponseWriter, r *http.Request) {
 		Freq                   float64
 	}
 	if r.Method == "POST" {
-		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 2048)).Decode(&req) != nil ||
+		err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2048)).Decode(&req)
+		if syncedTime.Load() {
+			req.Now = stationTime(time.Now()).UnixMilli()
+		}
+		if err != nil ||
 			(req.Seconds != 60 && req.Seconds != 900 && req.Seconds != 3600) || req.Offset < -720 || req.Offset > 840 ||
 			(req.Profile != "" && req.Profile != "auto" && req.Profile != "stereo" && req.Profile != "mono") || req.Now < 1704067200000 || req.Now > 4102444800000 {
 			apiErr(w, 400, "Проверьте длительность и время ПК")

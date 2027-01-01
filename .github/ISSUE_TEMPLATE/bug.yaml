@@ -7,7 +7,7 @@ body:
     attributes:
       label: "Version and build / Версия и сборка"
       description: "System → Build / Система → Сборка"
-      placeholder: "0.9.0-beta.11, 141"
+      placeholder: "0.9.0-beta.12, 145"
     validations:
       required: true
   - type: input

@@ -16,6 +16,9 @@ def compile_go():
     run(sys.executable,'-B','tests/text_style.py')
     go=tool("GO",shutil.which("go") or "go")
     run(go,'build','-trimpath','-ldflags','-s -w','-o','../work/fmscope','.',cwd="sw",env=dict(os.environ,GOOS='linux',GOARCH='arm',GOARM='7',CGO_ENABLED='0'))
+def ld():
+    cc=tool("ARM_CC","C:/Xilinx/Vitis/2021.1/gnu/aarch32/nt/gcc-arm-linux-gnueabi/bin/arm-linux-gnueabihf-gcc.exe")
+    run(cc,'-std=c11','-Wall','-Wextra','-O2','-static','-s','linux/ld/fm_ld.c','-o',stock/'fm-ld')
 def dtb():
     dtc=tool('DTC','C:/Xilinx/Vitis/2023.2/data/emulation/qemu/comp/qemu_win/dtc.exe')
     with open('reports/dtc.log','w') as f:run(dtc,'-I','dts','-O','dtb','-o','sd/system.dtb','board/system.dts',stderr=f)
@@ -71,6 +74,7 @@ def initrd():
     entry('bin/busybox',0o100755,busy)
     entry('bin/sh',0o120777,b'busybox')
     entry('bin/ffmpeg',0o100755,(stock/'ffmpeg').read_bytes())
+    entry('bin/fm-ld',0o100755,(stock/'fm-ld').read_bytes())
     entry('bin/fmscope',0o100755,P('work/fmscope').read_bytes())
     entry('init',0o100755,P('linux/init').read_bytes().replace(b'\r',b''))
     entry('TRAILER!!!',0)
@@ -89,8 +93,9 @@ def check():
     assert b[36:40]==b'XNLX' and len(b)>4000000
     assert P('sd/system.dtb').read_bytes()==P('sd/devicetree.dtb').read_bytes()
     assert b'fmscope@43c80000' in P('sd/system.dtb').read_bytes()
+    assert b'i2c@41600000' in P('sd/system.dtb').read_bytes()
     init=gzip.decompress(P('sd/uramdisk.image.gz').read_bytes()[64:])
-    assert all(part in init for part in (b'bin/dhcp-event',b'-network-init',b'udhcpc -f',b'udhcpc\0'))
+    assert all(part in init for part in (b'bin/fm-ld',b'bin/dhcp-event',b'-network-init',b'udhcpc -f',b'udhcpc\0'))
     P('reports/sd.sha256').write_text(''.join(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.name+'\n' for p in sorted(P('sd').glob('*')) if p.is_file()))
-steps={'go':compile_go,'dtb':dtb,'fpga':buildpl,'boot':boot,'ram':initrd,'check':check}
+steps={'go':compile_go,'ld':ld,'dtb':dtb,'fpga':buildpl,'boot':boot,'ram':initrd,'check':check}
 for step in sys.argv[1:] or steps:steps[step]()

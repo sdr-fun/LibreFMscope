@@ -16,9 +16,11 @@ import (
 	"time"
 )
 
-// A single selectable RX1 output. Its paced sender never owns the DSP lock.
+// One independently paced sender per FPGA demodulator.
 // Changes to name, channel or packet time withdraw the previous SAP session.
 type audioOutput struct {
+	bank      *outputBank
+	index     int
 	mu        sync.Mutex
 	hub       *AudioHub
 	path      string
@@ -28,6 +30,8 @@ type audioOutput struct {
 	issue     string
 }
 type audioRun struct {
+	bank                                                  *outputBank
+	index                                                 int
 	underflows, overflows                                 atomic.Uint64
 	engine                                                *mediaEngine
 	failed                                                atomic.Bool
@@ -45,7 +49,11 @@ type audioRun struct {
 }
 
 func newOutput(h *AudioHub, enabled bool, dir string) *audioOutput {
-	o := &audioOutput{hub: h, available: enabled, path: filepath.Join(dir, "aoip.json"), cfg: outputConfig{Channel: 9126, Name: "LibreFMscope", Ptime: 5}}
+	return loadOutput(h, enabled, dir, nil, 0)
+}
+func loadOutput(h *AudioHub, enabled bool, dir string, bank *outputBank, index int) *audioOutput {
+	suffix := []string{"", "-A", "-B"}[index]
+	o := &audioOutput{hub: h, available: enabled, path: filepath.Join(dir, "aoip"+suffix+".json"), cfg: outputConfig{Channel: 9126 + index, Name: "LibreFMscope" + suffix, Ptime: 5}, bank: bank, index: index}
 	if !enabled {
 		return o
 	}
@@ -54,6 +62,11 @@ func newOutput(h *AudioHub, enabled bool, dir string) *audioOutput {
 		if json.Unmarshal(raw, &saved) == nil && saved.valid() {
 			o.cfg = saved
 			if saved.Enabled {
+				if bank != nil && bank.duplicate(index, saved.Channel) {
+					o.issue = "Channel already in use"
+					o.cfg.Enabled = false
+					return o
+				}
 				if err := o.start(); err != nil {
 					o.issue = err.Error()
 					log.Print(err)
@@ -65,7 +78,7 @@ func newOutput(h *AudioHub, enabled bool, dir string) *audioOutput {
 }
 
 func outputSocket(ip net.IP, port int) (*net.UDPConn, error) {
-	c, e := net.ListenUDP("udp4", &net.UDPAddr{IP: ip, Port: port})
+	c, e := listenSender(&net.UDPAddr{IP: ip, Port: port})
 	if e != nil {
 		return nil, e
 	}
@@ -80,10 +93,10 @@ func (o *audioOutput) start() error {
 	if addr == nil {
 		return errors.New("Waiting for Ethernet IPv4")
 	}
-	r := &audioRun{cfg: o.cfg, ip: addr.IP.To4(), in: make(chan []byte, 48), stop: make(chan struct{}), done: make(chan struct{})}
+	r := &audioRun{bank: o.bank, index: o.index, cfg: o.cfg, ip: addr.IP.To4(), in: make(chan []byte, 48), stop: make(chan struct{}), done: make(chan struct{})}
 	r.sdp = r.cfg.sdp(r.ip, 1+(rand.Uint64()>>2))
 	var e error
-	r.media, e = net.DialUDP("udp4", &net.UDPAddr{IP: r.ip, Port: 5004}, &net.UDPAddr{IP: r.cfg.group(), Port: 5004})
+	r.media, e = dialSender(&net.UDPAddr{IP: r.ip, Port: 5004}, &net.UDPAddr{IP: r.cfg.group(), Port: 5004})
 	if e != nil {
 		return e
 	}
@@ -200,6 +213,10 @@ func (o *audioOutput) handle(w http.ResponseWriter, r *http.Request) {
 			apiErr(w, 400, "Проверьте канал, имя и профиль")
 			return
 		}
+		if cfg.Enabled && o.bank != nil && o.bank.duplicate(o.index, cfg.Channel) {
+			apiErr(w, 409, "Channel already in use")
+			return
+		}
 		if e = o.apply(cfg); e != nil {
 			apiErr(w, 409, e.Error())
 			return
@@ -265,7 +282,13 @@ func (r *audioRun) send() {
 		if !now.Before(metaAt) {
 			if c.Ptime == 5 {
 				seq++
-				if r.write(r.meta, c.livewire(r.ip, seq, version), adv) {
+				var ad []byte
+				if r.bank == nil {
+					ad = c.livewire(r.ip, seq, version)
+				} else if listing := r.bank.listing.Load(); listing != nil && listing.leader == r.index {
+					ad = livewireSources(listing.sources, r.ip, r.bank.sequence.Add(1), listing.version)
+				}
+				if len(ad) != 0 && r.write(r.meta, ad, adv) {
 					r.announcements.Add(1)
 				}
 			}

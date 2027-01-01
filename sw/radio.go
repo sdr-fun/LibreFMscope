@@ -8,7 +8,10 @@ import (
 
 const fullScale = 2048 * 32767.0 * 102400000 / (1 << 36) / 4
 
-type hardware struct{ mem []byte }
+type hardware struct {
+	mem   []byte
+	clock *oscillator
+}
 
 func validFreq(f float64) bool { return f >= 87.5 && f <= 108 }
 func stepFor(f float64) uint32 { return uint32(int64(math.Round((f - 97.75) * (1 << 32) / 30.72))) }
@@ -167,6 +170,8 @@ func (s *State) receive(ctx context.Context) {
 	var next time.Time
 	var epoch uint64
 	var primed bool
+	var trim uint32
+	var hasRef bool
 	var dc, de [2]float64
 	for ctx.Err() == nil {
 		now := <-tick.C
@@ -233,7 +238,20 @@ func (s *State) receive(ctx context.Context) {
 			d.mu.Lock()
 			d.frame(time.Now())
 			d.latest.Instrument = p.diagnostics()
-			d.reference.observe(d.latest.Instrument, d.latest.Minute, s.center)
+			// Keep each carrier estimate on one oscillator setting and
+			// reference epoch. Ignore the first mixed ADC second after a step.
+			if v := d.latest.Instrument; v != nil && v.Trim != nil {
+				valid := v.Ref != nil
+				if trim != *v.Trim || hasRef != valid {
+					d.minute.restartOffset()
+					d.latest.Minute = d.minute.display
+					d.reference = referenceHistory{}
+					trim, hasRef = *v.Trim, valid
+				}
+			}
+			window := d.latest.Minute
+			window.Seconds = window.OffsetSeconds
+			d.reference.observe(d.latest.Instrument, window, s.center)
 			s.auditFrame(d.latest)
 			d.mu.Unlock()
 		}

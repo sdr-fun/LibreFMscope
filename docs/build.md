@@ -44,6 +44,10 @@ Open `work/led141/vivado/FMscope.xpr` and the system block design to inspect the
 
 To check D10 after routing, run Vivado in the build directory (by default `work/led141`) with `vivado -mode batch -source ../../build/check_reference.tcl`. This opens the routed checkpoint and checks J20, the source register, output drive, timing, reference inputs and DAC pins. For the full-length Verilator regression, run `python ../../tests/compile.py reference_monitor reference_led.cpp` there and execute `reference_monitor.exe`. The test uses the real 10,000,000-period gate. The shorter fixture `python ../../tests/compile.py diagnostics diagnostics.cpp diagnostics.v` also covers missing input, PPS alone, incorrect rates, recovery and reset. Run `diagnostics.exe` after copying the RTL .mem files into the working directory. Both tests require Verilator, VERILATOR_ROOT and a C++20 compiler on PATH.
 
+## LD v1 and Linux
+
+The source-and-build archive includes the static ARM helper `board/stock/fm-ld`. To rebuild it from the included C source, set `ARM_CC` to an ARMv7 Linux hard-float compiler with static libc and run `python -B build/image.py ld dtb go ram check`. The updated device tree enables AXI IIC. Install all boot files together. Test the format on a PC with `cc -std=c11 -O2 linux/ld/test_ld.c -o test_ld` and run the resulting executable. This uses a memory model only.
+
 ## Releases and testing
 
 The public key in `sw/update.pub` verifies updates from this project. The maintainer's signing credentials are external to both archives. Developers managing a fork should provision a separate update key in their own SD build before testing signed upgrades. The local demo and a normal SD rebuild need no signing key.

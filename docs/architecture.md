@@ -40,9 +40,23 @@ Reading offset `0x4c` on the extended register bank returns `0x4C454431` (LED1) 
 
 The beta.11 build uses 22,788 LUTs, 21,766 flip-flops, 71.5 block RAM tiles and 65 DSP slices. After physical optimization, Vivado 2021.1 reported +0.047 ns setup slack, +0.011 ns hold slack and zero routing errors. The routed D10 path has 7.174 ns of slack against a 15 ns limit. These margins cover the constrained paths. The design still has external I/O delay and clock domain crossing warnings. The [full-length simulation](../tests/reference_led.cpp) exercises the gate and timeout. Check D10 with a reference source on your own board.
 
+## Oscillator trim and LD v1
+
+The [controller](../sw/oscillator.go) sends `0xDAC01000 | code` to offset 0x4c after checking both FPGA IDs. SPI applies the two-bit shift. The four-window error in ppm is (total RX samples - 122880000) / 122.88. Skip the first gate after a change. After startup or loss of reference the controller requires 12 consecutive quiet gates. The peak-to-peak spread must not exceed four samples and the three four-second sums must agree within six counts. A bounded 32-code probe measures local sensitivity. Subsequent steps are limited to 96 codes. Invalid or stale gates hold the code. Calibration pauses during a station survey or scan.
+
+The [Linux bridge](../linux/ld/fm_ld.c) uses only AXI IIC at 0x41600000 and U32 at 0x50. Two 8-byte pages at 0xF0 and 0xF8 store [LD v1](../linux/ld/libre_dac.h). Load before capture, compare the snapshot before writing, then verify both pages. Unknown data, ambiguous records or an I/O failure block writes. Manual changes wait 1.3 s. Auto requires three four-second averages within ±0.08 ppm. Repeated automatic writes are at least 15 minutes apart. GET /api/clock shows the last command, status and storage state.
+
+## Time and frequency
+
+The signed discriminator mean and the matched 10 MHz gate history cover up to 120 seconds. MPX power keeps its 60 s window. D10 indicates reference presence. Green LOCK requires three four-second checks within ±0.08 ppm in automatic mode. The check does not measure phase.
+
+The SNTP client updates the application clock for the header, report timestamps, archive names and RTCP. It leaves Linux monotonic scheduling, RTP pacing and the DAC loop independent. A static gateway, if specified, is used only for temporary host routes to the resolver and time server.
+
 ## Network sender
 
 The TX protocol and source-name announcements are adapted from the Antminer S9 Digiton E1 project. RX1 delivers 64 kHz S16 stereo with 50 µs de-emphasis. A three-phase FIR converts it to 48 kHz. L24 preserves interpolation precision. It cannot recover bits absent from the source.
+
+Each A/B mono tap runs at 32 kHz. A half-sample FIR interpolates to 64 kHz and feeds identical left and right channels to a separate sender. Each output has its own SDP, buffers, counters and packet clock. A shared Livewire advertisement lists the active Standard sources. The archive encoder can stop without stopping its network sender.
 
 | Setting | Livewire Standard | 1 ms RTP |
 |---|---|---|
@@ -71,7 +85,7 @@ The sender buffers about 96 ms before unmuting on a new frequency. The 1 ms and 
 
 ## Interpreting readings
 
-- Receiver offset includes the reference error and propagation effects. A positive offset is above the tuned frequency. External 10 MHz and PPS monitoring is experimental. The application does not discipline the oscillator.
+- Receiver offset includes the reference error and propagation effects. A positive offset is above the tuned frequency. External 10 MHz and PPS monitoring is experimental. Auto mode trims the oscillator in frequency only. PPS is monitored independently.
 - Compare a clean analogue source with the antenna feed before attributing pilot harmonics to a transmitter. A 57 kHz component can include RDS. Hybrid digital sidebands can affect the filter comparison.
 - A raised noise floor at the band edges can originate in the receiver. [Analog Devices describes ADC noise shaping and decimation](https://ez.analog.com/rf/wide-band-rf-transceivers/design-support/f/q-a/79996/improve-snr-for-ad9361-receiver). To distinguish local RF from the instrument, repeat the measurement with the same manual gain and a 50 Ω termination on RX1. The software does not flatten the trace.
 - A channel mask shown against a received signal is a reference. The displayed score, offsets and PDF are for comparison and monitoring. They do not establish regulatory compliance.

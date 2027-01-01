@@ -49,7 +49,7 @@ with tempfile.TemporaryDirectory(dir=root/'work') as d:
             }""")
             print(got,flush=True)
             assert all(got[k] for k in ('reset','invalid','lost'))
-            assert got['reads']==['-300.0 Гц','+13.2 Гц']
+            assert got['reads']==['+13.2 Гц','-300.0 Гц']
             for k,(_,db,phase,stability) in enumerate(got['values'],2):
                 assert abs(float(db)+10+6*k)<.2 and abs(float(phase[:-1])-30*k)<1 and float(stability)>.999
             page.select_option('#fftMode','2048')

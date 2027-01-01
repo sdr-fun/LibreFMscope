@@ -15,3 +15,6 @@ func startMediaClock(*net.UDPConn, int) (*mediaEngine, error)    { return nil, e
 func (*mediaEngine) serve(*audioRun, func(time.Time, *streamID)) {}
 
 func setMDNSTTL(c *net.UDPConn) {}
+
+func dialSender(src, dst *net.UDPAddr) (*net.UDPConn, error) { return net.DialUDP("udp4", src, dst) }
+func listenSender(src *net.UDPAddr) (*net.UDPConn, error)    { return net.ListenUDP("udp4", src) }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/binary"
 	"log"
 	"math/rand/v2"
@@ -341,4 +342,29 @@ func setMDNSTTL(c *net.UDPConn) {
 			_ = syscall.SetsockoptInt(int(fd), syscall.IPPROTO_IP, syscall.IP_TTL, 255)
 		})
 	}
+}
+
+// Bind multiple transmit-only streams to the standard source ports.
+func senderReuse(_, _ string, raw syscall.RawConn) error {
+	var e error
+	if err := raw.Control(func(fd uintptr) { e = syscall.SetsockoptInt(int(fd), syscall.SOL_SOCKET, syscall.SO_REUSEADDR, 1) }); err != nil {
+		return err
+	}
+	return e
+}
+func dialSender(src, dst *net.UDPAddr) (*net.UDPConn, error) {
+	d := net.Dialer{LocalAddr: src, Control: senderReuse}
+	c, e := d.Dial("udp4", dst.String())
+	if e != nil {
+		return nil, e
+	}
+	return c.(*net.UDPConn), nil
+}
+func listenSender(src *net.UDPAddr) (*net.UDPConn, error) {
+	l := net.ListenConfig{Control: senderReuse}
+	c, e := l.ListenPacket(context.Background(), "udp4", src.String())
+	if e != nil {
+		return nil, e
+	}
+	return c.(*net.UDPConn), nil
 }

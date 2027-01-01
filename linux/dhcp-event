@@ -5,7 +5,7 @@ export PATH=/bin:/sbin
 case "$1" in
     deconfig)
         [ -f /run/lease ] || exit 0
-        rm -f /run/lease
+        rm -f /run/lease /run/dhcp-dns
         ip addr flush dev eth0
         ;;
     leasefail)
@@ -17,6 +17,8 @@ case "$1" in
     bound|renew)
         [ -n "$ip" ] && [ -n "$subnet" ] || exit 1
         gateway="${router%% *}"
+        # The time client validates lease-provided DNS addresses before use.
+        printf '%s\n' "$dns" > /run/dhcp-dns
         next="$ip $subnet $gateway"
         if [ -f /run/lease ] && [ "$(cat /run/lease)" = "$next" ]; then exit 0; fi
         ip addr flush dev eth0

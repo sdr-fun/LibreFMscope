@@ -31,7 +31,7 @@ path=root/'reports/uboot.log'
 with socket.socket() as sock:
     sock.bind(("127.0.0.1",0));sshport=sock.getsockname()[1]
 case=os.getenv('TEST_NETWORK','dhcp')
-address={'dhcp':'192.168.26.15','static':'192.168.26.64','legacy':'10.0.9.126','direct':'10.0.9.126'}[case]
+address={'dhcp':'192.168.26.15','static':'192.168.26.64','file':'192.168.26.73','legacy':'10.0.9.126','direct':'10.0.9.126'}[case]
 network=address.rsplit('.',1)[0]+'.0/24'
 cmd=[qemu,"-M","xilinx-zynq-a9","-m","1024M","-smp","1","-display","none","-monitor","none",
      "-serial","stdio","-nic",f"user,restrict=on,net={network},hostfwd=tcp:127.0.0.1:{port}-{address}:80,hostfwd=tcp:127.0.0.1:{sshport}-{address}:22",
@@ -89,6 +89,10 @@ with path.open('wb') as f:
         assert b"{{REVISION}}" not in page
         aoip = json.loads(query('/api/aoip'))
         assert not aoip['running'] and not aoip['config']['enabled'] and aoip['config']['channel']==9126
+        for key in ('A','B'):
+            aux=json.loads(query('/api/aoip?source='+key))
+            assert not aux['running'] and not aux['config']['enabled']
+        assert json.loads(query('/api/time'))['config']['server']=='time.cloudflare.com'
         assert not json.loads(query('/api/archive'))['files']
         assert query('/panel.css')==(root/'sw/web/panel.css').read_bytes()
         assert query('/live.js')==(root/'sw/web/live.js').read_bytes()
@@ -101,6 +105,9 @@ with path.open('wb') as f:
         # The guest uses a disposable overlay. Saving must not break the
         # current HTTP connection or change discovery until reboot.
         changed=dict(name='lab-radio',mode='static',address='192.168.42.8',prefix=24)
+        if case=='file':
+            assert net['ip_file']=='active' and net['config']['address']==address
+            changed.update(address=address)
         staged=json.loads(query('/api/network',changed))
         assert staged['config']==changed and staged['active']==net['active'] and staged['pending']
         assert staged==json.loads(query('/api/network'))

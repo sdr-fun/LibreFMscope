@@ -42,7 +42,25 @@ def run():
                 })
             }""")
             assert lights[0][0] and lights[1]==[False,'○ D10 · absent',False] and lights[2]==[False,'● D10 · detected',True],lights
+            assert not page.locator('#clockDetails').evaluate('e=>e.open')
+            clock=page.evaluate("""()=>{
+                const state={peak:[1,2],over:[0,0],window:1,ref_ppm:0,ref_locked:true,offset_10mhz_hz:-8.5};
+                const m={instrument:state,minute:{seconds:60,power:-1,over:0,offset_seconds:120,offset_hz:45}};
+                showInstrument(m,true);
+                const result=[$('dialOffset').textContent,$('dialLock').dataset.state,$('carrierWindow').textContent];
+                state.ref_locked=false; showInstrument(m,true);result.push($('dialLock').dataset.state);
+                showInstrument({},false);result.push($('dialLock').dataset.state);
+                return result
+            }""")
+            assert '-8.5 Hz' in clock[0] and '120' in clock[2] and clock[1::2]==['lock','wait'] and clock[-1]=='offline',clock
             page.keyboard.press("Escape")
+            page.click('#dialTime')
+            page.wait_for_function("()=>$('timePanel').open && $('timeServer').value==='time.cloudflare.com'")
+            page.keyboard.press('Escape')
+            page.select_option('[data-trace="mpx"] select','persist')
+            page.wait_for_function("()=>traces.mpx.n>4 && traces.mpx.phosphor?.width>50",timeout=6000)
+            assert page.evaluate("()=>{traces.mpx.reset.click();return !traces.mpx.phosphor && !traces.mpx.n}")
+            page.select_option('[data-trace="mpx"] select','live')
             page.click('#openReport')
             page.wait_for_selector('#reportRun:enabled',timeout=4000)
             assert page.locator('#reportRun').inner_text()=='Start measurement'

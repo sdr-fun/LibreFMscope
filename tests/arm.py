@@ -26,7 +26,7 @@ ip link set lo up
 ip addr add 10.0.9.126/24 dev eth0
 ip link set eth0 up
 ip route add 224.0.0.0/4 dev eth0
-ISOLATED_GUEST=1 RTL_VECTORS=/ MP3_TEST=/tmp/rec /armtest -test.v -test.run 'TestRTL|TestTwoRecorders|TestSDP|TestFrameProtocol|TestGuestDiscovery'
+ISOLATED_GUEST=1 RTL_VECTORS=/ MP3_TEST=/tmp/rec /armtest -test.v -test.run 'TestRTL|TestTwoRecorders|TestSDP|TestFrameProtocol|TestGuestDiscovery|TestGuestThreeOutputs|TestTimeReply'
 echo END_CHECK
 sleep 90
 """)
@@ -45,5 +45,5 @@ with path.open('wb') as f:
         if p.poll() is None:p.terminate()
         p.wait()
 s=path.read_text()
-assert '--- PASS: TestTwoRecorders' in s and '--- PASS: TestRTL' in s and '--- PASS: TestGuestDiscovery' in s and 'FAIL' not in s
+assert '--- PASS: TestTwoRecorders' in s and '--- PASS: TestRTL' in s and '--- PASS: TestGuestDiscovery' in s and '--- PASS: TestGuestThreeOutputs' in s and '--- PASS: TestTimeReply' in s and 'FAIL' not in s
 print('ARMv7 integration OK')

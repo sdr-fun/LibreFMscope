@@ -58,9 +58,9 @@ with sync_playwright() as pw:
         if mode=='audio' and '--check' in sys.argv:
             assert page.locator('#waterfall').count()==0 and page.locator('#bandWaterfall').is_visible()
             assert page.evaluate("()=>audioHasData && audioPlaying && current.streaming")
-            page.screenshot(path=root/'reports/beta'/'chrome141.png')
+            page.screenshot(path=root/'reports/beta'/'chrome142.png')
             if not local:
-                (root/'reports/beta'/'live141.json').write_text(json.dumps(s,indent=2),encoding='utf-8')
+                (root/'reports/beta'/'live142.json').write_text(json.dumps(s,indent=2),encoding='utf-8')
         print(mode,round(s['fps'],2),'fps',round(s['frame_difference']/s['seconds'],2),'from board, gap',s['max_wait_ms'],'ms, function count/avg/max',timings,flush=True)
     browser.close()
     assert not errs,errs

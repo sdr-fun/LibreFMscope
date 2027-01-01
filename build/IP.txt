@@ -1,0 +1,5 @@
+# IP LibreFMscope
+# Впишите ниже одну строку без знака #. Пример 192.168.1.126 или DHCP.
+# Если оставить файл пустым, используются настройки из веб-интерфейса.
+# Enter one line below without #. Example 192.168.1.126 or DHCP.
+# Leave blank to use the web settings. Default prefix /24.

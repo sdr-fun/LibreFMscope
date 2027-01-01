@@ -126,7 +126,7 @@ func scanLastString(last time.Time) string {
 	if last.IsZero() {
 		return ""
 	}
-	return last.Format(time.RFC3339)
+	return stationTime(last).Format(time.RFC3339)
 }
 
 func jsonReply(w http.ResponseWriter, v any) {
@@ -519,12 +519,16 @@ func main() {
 			s.firStatus = "ПЛИС · CIC ×40 · FIR ×3"
 			s.dsp = s.processor()
 			s.archive.hw = pl
+			s.archive.initTuners()
+			if pl.clock != nil {
+				go s.clockLoop()
+			}
 			c.start()
 		}
 	} else {
 		c.start()
 	}
-	output := newOutput(s.audio, !*demo && s.pl != nil && *archiveDir == "data/archive", "data")
+	output := newOutputBank(s.audio, s.archive, !*demo && s.pl != nil && *archiveDir == "data/archive", "data")
 	profile, managed := readProfile(activeNetwork)
 	if !managed {
 		profile = netProfile{netSettings{"fmscope", "static", directIP, 24}, legacyMAC}
@@ -532,6 +536,9 @@ func main() {
 	if !*demo {
 		go watchEthernet(profile.Name, output)
 	}
+	http.HandleFunc("/api/clock", s.clockAPI)
+	ts := newTimeService("data/time.json", !*demo && managed && *archiveDir == "data/archive")
+	http.HandleFunc("/api/time", ts.handler(s))
 	http.HandleFunc("/api/aoip", output.handle)
 	http.HandleFunc("/api/aoip.sdp", output.handle)
 	http.HandleFunc("/api/frames", s.bus.stream)
@@ -588,6 +595,7 @@ func main() {
 		c.mu.Lock()
 		c.stop()
 		if s.pl != nil {
+			s.settingsLock.Lock()
 			s.pl.set(4, 0)
 		}
 		output.shutdown()

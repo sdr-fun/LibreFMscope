@@ -829,6 +829,20 @@
 			phandle = <0x3f>;
 		};
 
+        /* Rev.5 AXI IIC, SCL M15, SDA K16, FCLK0, IRQ_F2P[15].
+         * The LD v1 owner uses I2C_RDWR. Do not bind a second EEPROM driver. */
+        i2c@41600000 {
+            compatible = "xlnx,axi-iic-2.1", "xlnx,xps-iic-2.00.a";
+            reg = <0x41600000 0x10000>;
+            interrupt-parent = <0x01>;
+            interrupts = <0 59 4>;
+            clocks = <&ps_clk 15>;
+            clock-names = "s_axi_aclk";
+            #address-cells = <1>;
+            #size-cells = <0>;
+            status = "okay";
+        };
+
         /* FMscope baseband ring and spectra. */
         fmscope@43c80000 {
             compatible = "librefm,scope-v1";
@@ -873,7 +887,7 @@
 		can0 = "/amba/can@e0008000";
 		can1 = "/amba/can@e0009000";
 		gpio0 = "/amba/gpio@e000a000";
-		i2c0 = "/amba/i2c@e0004000";
+		i2c0 = "/fpga-axi@0/i2c@41600000";
 		i2c1 = "/amba/i2c@e0005000";
 		intc = "/amba/interrupt-controller@f8f01000";
 		L2 = "/amba/cache-controller@f8f02000";

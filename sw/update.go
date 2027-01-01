@@ -21,7 +21,7 @@ import (
 )
 
 // Increase for each new signed application. The embedded fallback retains this floor.
-const appRevision = 141
+const appRevision = 145
 const maxRelease = 20 << 20
 
 func splitStorage() bool { return os.Getenv("FMSCOPE_SPLIT") == "1" }

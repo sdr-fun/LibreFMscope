@@ -101,9 +101,19 @@ func openHardware(mhz float64) (*hardware, error) {
 	}
 	p.set(4, 0)
 	time.Sleep(time.Millisecond)
+	p.loadClock()
 	for o := 8; o <= 16; o += 4 {
 		p.set(o, stepFor(mhz))
 	}
+	// The SPI command is accepted only with run=1. Apply the saved code
+	// before capture starts, then flush the transition out of the ring.
 	p.set(4, 1)
+	if c := p.clock; c != nil {
+		c.apply(time.Now(), c.Code, c.Auto)
+		time.Sleep(10 * time.Millisecond)
+		p.set(4, 0)
+		time.Sleep(time.Millisecond)
+		p.set(4, 1)
+	}
 	return p, nil
 }

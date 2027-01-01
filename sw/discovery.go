@@ -69,7 +69,7 @@ var mdnsGroup = &net.UDPAddr{IP: net.IPv4(224, 0, 0, 251), Port: 5353}
 
 // Rejoin both groups when the interface acquires a different prefix or
 // address. A delayed DHCP offer may supersede the direct-cable address.
-func watchEthernet(host string, output *audioOutput) {
+func watchEthernet(host string, output *outputBank) {
 	var last string
 	var ss, md *net.UDPConn
 	for ; ; time.Sleep(2 * time.Second) {

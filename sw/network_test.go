@@ -138,3 +138,48 @@ func checkGuestName(t *testing.T, ip net.IP) {
 	}
 	t.Log("mDNS on ARM", ip)
 }
+
+func TestCardNetwork(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "IP.txt")
+	data := filepath.Join(dir, "data")
+	os.Mkdir(data, 0755)
+	saved := chooseProfile(data, "card")
+	path := filepath.Join(data, "network.json")
+	if writeProfile(path, saved) != nil {
+		t.Fatal("save")
+	}
+	for _, input := range []string{"# test\n", "\xef\xbb\xbf\r\n", "not an ip", "0.0.0.0", "10.1.1.0/24", "127.0.0.1", "192.168.1.255", "192.168.1.22/33", "10.1.2.3\n10.2.3.4", strings.Repeat(" ", 4097)} {
+		os.WriteFile(file, []byte(input), 0644)
+		if p, mode := cardNetwork(saved, file); p != saved || mode == "active" {
+			t.Fatal(input, mode, p)
+		}
+	}
+	os.WriteFile(file, []byte("\xef\xbb\xbf# test\r\n  192.168.3.45  # note\r\n"), 0644)
+	active, source := cardNetwork(saved, file)
+	if source != "active" || active.Address != "192.168.3.45" || active.Prefix != 24 || active.Mode != "static" || active.MAC != saved.MAC {
+		t.Fatal(active)
+	}
+	s := &State{}
+	handler := s.networkAPI(path, active, true, nil)
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest("POST", "/api/network", strings.NewReader(`{"name":"new-name","mode":"static","address":"192.168.3.45","prefix":24}`))
+	req.Header.Set("Content-Type", "application/json")
+	handler(w, req)
+	after, ok := readProfile(path)
+	if !ok || w.Code != 200 || after.Mode != "dhcp" || after.Name != "new-name" || !strings.Contains(w.Body.String(), `"ip_file":"active"`) {
+		t.Fatal(after, w.Body.String())
+	}
+	os.WriteFile(file, []byte("dhcp"), 0644)
+	if p, mode := cardNetwork(active, file); mode != "active" || p.Mode != "dhcp" || p.Prefix != 0 || p.Address != "" {
+		t.Fatal(p)
+	}
+	os.WriteFile(file, []byte("10.55.6.13/16"), 0644)
+	if p, mode := cardNetwork(active, file); mode != "active" || p.Prefix != 16 {
+		t.Fatal(p)
+	}
+	os.Remove(file)
+	if p, mode := cardNetwork(after, file); mode != "" || p != after {
+		t.Fatal(p)
+	}
+}

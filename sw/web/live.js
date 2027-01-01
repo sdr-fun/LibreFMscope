@@ -93,6 +93,7 @@ async function liveFrames(){
 }
 async function health(){
  if(receivedAt&&performance.now()-receivedAt<1500)return;
+ if(receivedAt)showInstrument({},false);
  try{
   const st=await (await fetch('/api/status',{cache:'no-store'})).json();
   if(receivedAt&&performance.now()-receivedAt<1500)return;
@@ -458,7 +459,8 @@ async function archive(){
   $('archiveMode').textContent=(a.demo?'Демо · L и R тестового сигнала':'Два приёмника · моно · 32 кГц')+(a.segment_seconds===3600?' · по 1 ч':'');
   for(let [k,c] of a.channels.entries()){
    const input=$('af'+k),button=$('rec'+k),note=$('note'+k);
-   if(!archiveReady||c.Active)input.value=c.Freq.toFixed(2);
+   if(!archiveReady||c.Active||input.dataset.last===input.value&&document.activeElement!==input)input.value=c.Freq.toFixed(2);
+   input.dataset.last=c.Freq.toFixed(2);
    input.disabled=c.Active;
    button.textContent=c.Active?'■ Стоп':'● Запись';button.classList.toggle('recording',c.Active);
    button.disabled=c.Stopping;
@@ -483,13 +485,46 @@ function bindOutput(){
  const box=$('aoip'),form=$('txForm'),name=$('txName'),ch=$('txChannel'),mode=$('txProfile'),on=$('txOn');
  const fields=[name,ch,mode,on];
  let edit=false,busy=false,serial=0;
+ const keys=['RX1','A','B'],rows=[...$('txSources').children],status=[],freq=$('txFreq');
+ let which=0,editFrequency=false;
+ freq.addEventListener('input',()=>{editFrequency=true});
+ const suffix=i=>i?'?source='+keys[i]:'';
+ function refreshLabels(){
+   const captions=[];
+   for(let i=0;i<3;i++){
+     const s=status[i],b=rows[i],v=i?archiveChannels[i-1]?.Freq:current?.freq;
+     const f=Number.isFinite(v)?v.toFixed(2)+' МГц':'-';
+     setReading(b.querySelector('span'),f);
+     setReading(b.querySelector('strong'),s?.running?'● '+s.config.channel:s?.config.enabled?'! '+s.config.channel:'Выкл.');
+     b.dataset.live=String(!!s?.running);
+     if(s?.running)captions.push(keys[i]+' '+f+' → '+s.config.channel+' · '+s.config.name)
+   }
+   setReading($('txState'),captions.join('\n')||(status[0]?.available?'Выключено':'Недоступно'));
+ }
+ function tuneField(){
+   const rec=archiveChannels[which-1];
+   $('txTune').hidden=!which;$('txAuxNote').hidden=!which;$('txMainNote').hidden=!!which;
+   freq.disabled=!which||!rec||rec.Active||busy||!status[which]?.available;
+   freq.required=!!which;
+   if(which&&rec&&(!editFrequency||rec.Active)&&document.activeElement!==freq)freq.value=rec.Freq.toFixed(2)
+ }
+ rows.forEach((b,i)=>b.onclick=()=>{
+    if(busy||i===which)return;
+    if(edit&&!confirm('Отменить несохранённые настройки выхода?'))return;
+    edit=editFrequency=false;which=i;serial++;
+    rows.forEach((el,k)=>el.setAttribute('aria-pressed',String(i===k)));
+    if(status[i])show(status[i]);else for(const el of [...fields,$('txApply'),freq])el.disabled=true;
+    refresh()
+ });
+ setInterval(()=>{if(!document.hidden){refreshLabels();if(!busy)tuneField()}},500);
  function preview(){
    const n=+ch.value,bytes=new TextEncoder().encode(name.value.trim()).length,max=mode.value==='5'?15:96;
    name.setCustomValidity(bytes>max||!bytes?'Проверьте длину имени':'');
    $('txInfo').textContent=(n>=1&&n<=32767?'239.192.'+(n>>8)+'.'+(n&255)+':5004':'-')+' · UTF-8 '+bytes+' / '+max;
  }
  function show(s){
-   $('txState').textContent=s.running?'● '+s.config.channel+' · '+s.config.name:s.available?'Выключено':'Недоступно';
+   refreshLabels();tuneField();
+   $('txSdp').href='/api/aoip.sdp'+suffix(which);
    $('txSdp').hidden=!s.running;
    $('txStatus').hidden=!s.running;
    $('txBreakdown').hidden=!s.running||!s.gaps;
@@ -516,9 +551,12 @@ function bindOutput(){
    if(busy)return;
    const seq=++serial;
    try{
-      const r=await fetch('/api/aoip',{cache:'no-store'});
-      if(!r.ok){if(r.status===404)box.hidden=true;return}
-      const s=await r.json();if(seq===serial)show(s)
+      const data=await Promise.all(keys.map(async(_,i)=>{
+        const r=await fetch('/api/aoip'+suffix(i),{cache:'no-store'});
+        if(!r.ok)throw Error('HTTP '+r.status);
+        return r.json()
+      }));
+      if(seq===serial){status.splice(0,3,...data);show(status[which])}
    }catch(e){if(!edit)$('txError').textContent=e.message}
  }
  form.oninput=()=>{edit=true;preview()};
@@ -527,8 +565,17 @@ function bindOutput(){
    busy=true;serial++;
    for(const el of [...fields,$('txApply')])el.disabled=true;
    try{
-     const s=await post('/api/aoip',{enabled:on.checked,channel:+ch.value,name:name.value.trim(),ptime:+mode.value});
-     edit=false;show(s)
+     if(on.checked&&status.some((v,i)=>i!==which&&v?.config.enabled&&v.config.channel===+ch.value))throw Error('Этот номер уже занят другим выходом');
+     const rec=archiveChannels[which-1];
+     if(which&&rec&&editFrequency&&!rec.Active&&+freq.value!==rec.Freq){
+        const target=+freq.value;
+        freq.disabled=true;
+        await post('/api/archive',{tune:true,channel:which-1,freq:target});
+        $('af'+(which-1)).value=target.toFixed(2);
+        await archive()
+     }
+     const s=await post('/api/aoip'+suffix(which),{enabled:on.checked,channel:+ch.value,name:name.value.trim(),ptime:+mode.value});
+     status[which]=s;edit=editFrequency=false;show(s)
    }catch(e){$('txError').textContent=e.message;for(const el of [...fields,$('txApply')])el.disabled=false}
    finally{busy=false}
  };
@@ -608,7 +655,8 @@ function bindTraces(){
    el.innerHTML='<select aria-label="Накопление"><option value="live">Сейчас</option><option value="max">Пики</option><option value="mean">Среднее</option></select><button title="Сбросить накопление" aria-label="Сбросить накопление" disabled>↺</button><small hidden></small>';
    const picker=el.querySelector('select'),reset=el.querySelector('button'),count=el.querySelector('small');
    const a=traces[id]={picker,reset,count,n:0};
-   try{const saved=localStorage.getItem('scopeTrace.'+id);if(['max','mean'].includes(saved))picker.value=saved}catch{}
+   if(id==='mpx')picker.add(new Option('Накопление','persist'));
+   try{const saved=localStorage.getItem('scopeTrace.'+id);if(['max','mean'].includes(saved)||id==='mpx'&&saved==='persist')picker.value=saved}catch{}
    reset.onclick=()=>clearTrace(a);
    picker.onchange=()=>{
       try{localStorage.setItem('scopeTrace.'+id,picker.value)}catch{}
@@ -618,7 +666,7 @@ function bindTraces(){
  }
 }
 function clearTrace(a){
- a.n=0;a.data=null;a.result=null;a.count.textContent='0';
+ a.n=0;a.phosphor=null;a.data=null;a.result=null;a.count.textContent='0';
  a.count.hidden=a.reset.disabled=a.picker.value==='live'
 }
 function traceLive(id){return !traces[id]||traces[id].picker.value==='live'}
@@ -654,7 +702,7 @@ const notes={
  Peak:["Пиковая девиация","Насколько далеко модуляция отклонила частоту от центра в любую сторону. Число и тёмная метка показывают самый высокий пик за 2 с. Красная риска - 75 кГц. MAX хранит максимум с начала наблюдения или сброса."],
  Power:["Средняя мощность MPX","Мощность всего сигнала MPX, включая пилот и RDS. За 0 dBr принята мощность тона 1 кГц с пиковой девиацией 19 кГц. После заполнения шкалы учитываются последние 60 с. Методика МСЭ-R SM.1268-5."],
  Over:["Время за пределами ±75 кГц","Доля времени, когда девиация выше +75 или ниже −75 кГц. Окно - до 60 полных секунд. Отсчёт MPX - один замер каждые 3,91 мкс. Один пик может дать много отсчётов. Подсветка свыше 0,001 % за полную минуту предупреждает о возможной проблеме. Это порог анализатора."],
- Offset:["Смещение несущей","Средняя разность между принятой частотой и настройкой RX1. Плюс означает, что измеренная частота выше. В результат входит уход опоры приёмника. При устойчивых внешних 10 МГц ниже появится оценка с поправкой."],
+ Offset:["Смещение несущей","Средняя разность между частотой несущей и настройкой RX1 за последние 120 с. Плюс означает, что несущая выше. При устойчивой опоре вверху показана оценка по 10 МГц, ниже - исходное значение. После изменения кода ЦАП накопление начинается заново."],
  Gain:["Усиление RX1","АРУ сама выбирает усиление. В ручном режиме ползунок действует сразу на панораму, основной приёмник и обе записи. При перегрузке АЦП уменьшите усиление, даже если нужная станция слабая."],
  Threshold:["Поиск станций","Минимальная высота пика над местным шумовым фоном. Меньший порог показывает больше слабых сигналов и ложных пиков. Пунктиром отмечены пики менее чем на 9 дБ выше фона. Усиление при этом не меняется."],
  Fall:["Как читать водопад","Верхняя строка самая новая. Светлые участки означают сильный сигнал. Ниже пунктира время сжато в 10 раз. Скорость 1× показывает минуту, 2× - 30 с, 0,5× - 2 мин. Серая полоса означает пропуск данных. Щелчок настраивает RX1."],
@@ -1135,6 +1183,13 @@ function bindTools(){
     netAddress.value=c.address||d.ip.split('/')[0]||'';
     netPrefix.value=c.prefix||Number(d.ip.split('/')[1])||24;
     netModeChange();
+    const card=d.ip_file==='active',badFile=d.ip_file==='invalid';
+    netMode.disabled=card;
+    if(card)netAddress.disabled=netPrefix.disabled=true;
+    $('fileIP').hidden=!card&&!badFile;
+    $('fileIP').classList.toggle('warn',badFile);
+    $('fileIP').textContent=card?'IP задан в файле IP.txt на карте. Очистите файл и перезапустите плату, чтобы вернуться к адресу из настроек.':'Ошибка IP.txt. Укажите один адрес, например 192.168.1.126, или DHCP. Сейчас действуют настройки платы.';
+    $('netModeHelp').hidden=card;
     netRestart.hidden=!d.pending||!d.available;
     netRestart.disabled=false;
     destination='http://'+c.name+'.local/'+(c.mode==='static'?' · http://'+c.address+'/':'');
@@ -1169,14 +1224,110 @@ function bindTools(){
        showNetLinks('Плата перезагружается. Откройте ')
     }catch(err){netStatus(err.message,true);netRestart.disabled=false}
  };
+ const timeForm=$('timeForm'),server=$('timeServer'),gateway=$('timeGateway'),dns=$('timeDNS');
+ const sources={ntp:'NTP · синхронизировано',hold:'Последняя сверка NTP',browser:'Время браузера',system:'Часы системы',none:'Время браузера'};
+ const timeIssues={network:'Проверьте подключение Ethernet.',route:'Нет маршрута до сервера. Задайте шлюз или IP местного сервера.',dns:'Не удалось определить адрес. Укажите DNS или IP сервера.',reply:'Нет корректного ответа NTP. Проверьте адрес и UDP 123.'};
+ let baseMs=Date.now(),tickAt=performance.now(),timeEditing=false,timeRequest=0,timeSaving=false,retryTime=0;
+ function tick(){
+    const t=new Date(baseMs+performance.now()-tickAt);
+    setReading($('dialTime'),t.toTimeString().slice(0,8));
+    if(system.open)setReading($('timeReading'),t.toLocaleString(pageLang,{hour12:false}))
+ }
+ function renderTime(d){
+    const fromPC=d.source==='none';
+    baseMs=fromPC?Date.now():d.now_ms;tickAt=performance.now();
+    tick();
+    const label=sources[d.source]||'-';
+    $('dialTime').title=label+' · '+Intl.DateTimeFormat().resolvedOptions().timeZone;
+    $('timeSource').textContent=d.syncing?'Сверка...':label;
+    $('timeSource').dataset.synced=String(d.source==='ntp');
+    $('timeSync').textContent=d.last_sync?new Date(d.last_sync).toLocaleString(pageLang,{hour12:false}):'-';
+    $('timeSync').title=d.last_server||'';
+    if(!timeEditing){
+      server.value=d.config.server;gateway.value=d.config.gateway;dns.value=d.config.dns;
+      $('timeMessage').textContent=timeIssues[d.error]||'';
+      $('timeMessage').classList.toggle('warn',!!d.error)
+    }
+    $('timeSave').disabled=!d.enabled||d.syncing;
+    clearTimeout(retryTime);
+    if(d.syncing)retryTime=setTimeout(loadTime,1000)
+ }
+ async function loadTime(){
+    if(timeSaving)return;
+    const id=++timeRequest;
+    try{const d=await api('/api/time');if(id===timeRequest)renderTime(d)}
+    catch(e){if(id===timeRequest){$('timeSource').textContent='Нет связи';$('timeSource').dataset.synced='false';$('dialTime').title='Нет связи'}}
+ }
+ timeForm.oninput=()=>{timeEditing=true;$('timeMessage').textContent=''};
+ timeForm.onsubmit=async e=>{
+    e.preventDefault();
+    if(timeSaving)return;
+    timeRequest++;timeSaving=true;$('timeSave').disabled=true;
+    try{
+       const d=await post('/api/time',{server:server.value.trim(),gateway:gateway.value.trim(),dns:dns.value.trim()});
+       timeEditing=false;renderTime(d)
+    }catch(err){
+       const msg={'Invalid NTP server, DNS or gateway':'Проверьте сервер, DNS и шлюз.','Please retry in 15 s':'Повторите через 15 с.'};
+       $('timeMessage').textContent=msg[err.message]||err.message;$('timeMessage').classList.add('warn');$('timeSave').disabled=false
+    }finally{timeSaving=false}
+ };
+ tick();loadTime();setInterval(tick,250);
+ setInterval(()=>{if(!document.hidden)loadTime()},15000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadTime()});
+ $('dialTime').onclick=()=>{$('openSystem').click();$('timePanel').open=true;server.focus()};
+ $('dialLock').onclick=()=>{$('openSystem').click();$('timingMonitor').scrollIntoView({block:'nearest'})};
+ $('manageOutputs').onclick=()=>{system.close();$('aoip').open=true;$('aoip').scrollIntoView({block:'center'});$('aoip').querySelector('summary').focus()};
+ const clockForm=$('clockForm'),clockSlider=$('clockSlider'),clockCode=$('clockCode');
+ let clockEdit=false,clockPending=false,clockRequest=0;
+ const clockPhases={
+   warming:'Стабилизация опоры',waiting:'Ожидание опоры',hold:'Удержание кода',manual:'Ручной режим',paused:'Пауза на время замера',
+   measuring:'Измерение',adjusting:'Подстройка',confirming:'Проверка',stable:'Стабильно',
+   dac:'Нет подтверждения ЦАП',response:'Проверьте отклик ЦАП',range:'Предел подстройки'
+ };
+ function renderClock(d){
+    $('clockStatus').hidden=$('clockControls').hidden=!d.available;
+    $('clockPhase').dataset.lock=String(d.phase==='stable');
+    if(!d.available)return;
+    $('clockMode').textContent=d.auto?'Авто · 10 МГц':'Ручное';
+    $('clockPhase').textContent=(clockPhases[d.phase]||'-')+(d.phase==='confirming'?' '+d.stable+'/3':'');
+    $('clockError').textContent=Number.isFinite(d.error_ppm)?d.error_ppm.toFixed(3)+' ppm':'-';
+    $('clockSaved').textContent=d.saved>=0?d.saved+(d.saved_auto?' · Авто':' · Вручную'):(d.writable?'Пусто':'-');
+    if(!clockEdit&&d.code>=0)clockCode.value=clockSlider.value=d.code;
+    const warning={protected:'EEPROM защищена. Чужие или неоднозначные данные оставлены без изменений.',absent:'Хранилище недоступно. Проверьте установку полного пакета .fms.',fault:'Ошибка проверки EEPROM. Дальнейшая запись заблокирована.'};
+    $('clockWarning').textContent=warning[d.storage]||'';
+    $('clockAuto').disabled=clockPending||d.auto&&!['dac','response','range'].includes(d.phase);
+    $('clockManual').disabled=clockPending;
+ }
+ async function loadClock(){
+    if(!system.open||clockPending)return;
+    const id=++clockRequest;
+    try{const d=await api('/api/clock');if(id===clockRequest)renderClock(d)}
+    catch(e){if(id===clockRequest)$('clockStatus').hidden=$('clockControls').hidden=true}
+ }
+ async function changeClock(auto){
+    if(clockPending||(!auto&&!clockForm.reportValidity()))return;
+    clockRequest++;clockPending=true;
+    $('clockManual').disabled=$('clockAuto').disabled=true;
+    try{
+       const d=await api('/api/clock',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(auto?{auto:true}:{auto:false,code:clockCode.valueAsNumber})});
+       clockEdit=clockPending=false;
+       renderClock(d)
+    }catch(e){$('clockWarning').textContent=e.message;clockPending=false;$('clockManual').disabled=$('clockAuto').disabled=false}
+ }
+ clockSlider.oninput=()=>{clockEdit=true;clockCode.value=clockSlider.value};
+ clockCode.oninput=()=>{clockEdit=true;if(clockCode.validity.valid)clockSlider.value=clockCode.value};
+ clockForm.onsubmit=e=>{e.preventDefault();changeClock(false)};
+ $('clockAuto').onclick=()=>changeClock(true);
+ setInterval(loadClock,1000);
  $('openSystem').onclick=async()=>{
     loadNetwork();
-    system.showModal();file.value='';selected=0;install.disabled=file.disabled=true;
+    system.showModal();timeEditing=false;loadTime();clockEdit=false;loadClock();file.value='';selected=0;install.disabled=file.disabled=true;
     try{
        const d=await api('/api/update');
        revision=d.revision;needsSystem=!!d.needsSystem;$('releaseId').textContent='Сборка '+revision;
        file.disabled=!d.available;
-       notice(!d.available?'Установка доступна на плате с SD.':needsSystem?
+       const stale=d.version&&$('appBuild').textContent!=='LibreFMscope '+d.version;
+       notice(stale?'Программа на плате обновлена. Обновите страницу.':!d.available?'Установка доступна на плате с SD.':needsSystem?
          'Для обновления ПЛИС выберите .fms этой же или более новой сборки.':'Ожидается пакет новее сборки '+revision+'.')
     }catch(e){notice(e.message,true)}
  };
@@ -1360,7 +1511,8 @@ function drawMPX(m){
  const detail=$('fftMode').value==='8192';
  if(detail&&m.rawMPX){[d,average]=detailedMPX(m.rawMPX,current.freq)}
  if(!d?.length)return;
- if(!traceLive('mpx')){d=accumulate('mpx',d,current.freq);average=null}
+ const a=traces.mpx,persist=a?.picker.value==='persist';
+ if(!persist&&!traceLive('mpx')){d=accumulate('mpx',d,current.freq);average=null}
  if(offscreen.has('mpxChart'))return;
  const focus=detail&&m.rawMPX?+$('fftZoom').value:0;
  const low=focus?focus-4:0,high=focus?focus+4:100;
@@ -1368,7 +1520,7 @@ function drawMPX(m){
  const px=k=>L+(k-low)/(high-low)*aw;
  x.save();x.beginPath();x.rect(L,T,aw,ah);x.clip();
  const first=Math.round(low/100*(d.length-1)),last=Math.round(high/100*(d.length-1));
- function plot(values,color,w){
+ function plot(values,color,w,x=p.x){
    x.beginPath();x.lineWidth=w;x.strokeStyle=color;
    const cols=Math.min(Math.max(1,Math.floor(aw)),last-first+1);
    for(let j=0;j<cols;j++){
@@ -1380,12 +1532,35 @@ function drawMPX(m){
    }
    x.stroke()
  }
- plot(d,'#184fc4',1.45);
- if(average?.length===d.length)plot(average,'#e86627af',1.4);
+ if(persist){
+   // Fade old strokes by elapsed time, not by frame count. One transparent
+   // layer retains real traces without replaying hundreds of FFTs per frame.
+   const now=performance.now(),key=[current.freq,d.length,low,high,aw,ah].join('/');
+   if(!a.phosphor||a.key!==key){
+     a.phosphor=document.createElement('canvas');
+     a.phosphor.width=Math.ceil(aw);a.phosphor.height=Math.ceil(ah);
+     a.key=key;a.n=0;a.last=now
+   }
+   const layer=a.phosphor.getContext('2d');
+   layer.save();layer.globalCompositeOperation='destination-out';
+   layer.fillStyle='rgba(0,0,0,'+(1-Math.exp(-(now-a.last)/1250))+')';
+   layer.fillRect(0,0,a.phosphor.width,a.phosphor.height);layer.restore();
+   layer.save();layer.translate(-L,-T);plot(d,'rgba(255,182,43,.12)',1.55,layer);layer.restore();
+   a.last=now;a.n++;if(a.n<10||a.n%10===0)setReading(a.count,a.n>=10000?(a.n/1000).toFixed(1)+'k':String(a.n));
+   x.fillStyle='#101e32';x.fillRect(L,T,aw,ah);
+   x.fillStyle='#2c4056';
+   for(let j=1;j<8;j++)x.fillRect(L,T+ah*j/8,aw,1);
+   for(let j=1;j<10;j++)x.fillRect(L+aw*j/10,T,1,ah);
+   x.drawImage(a.phosphor,L,T);
+   plot(d,'#ffec82',1.3)
+ }else{
+   plot(d,'#184fc4',1.45);
+   if(average?.length===d.length)plot(average,'#e86627af',1.4)
+ }
  for(const freq of [19,38,57]){
     if(freq<low||freq>high)continue;
     const u=px(freq);x.strokeStyle='#79809477';x.setLineDash([3,4]);x.beginPath();x.moveTo(u,T);x.lineTo(u,T+ah);x.stroke();x.setLineDash([]);
-    x.fillStyle='#58647b';x.textAlign='center';x.font='11px Consolas, monospace';x.fillText(freq+'k',u,T+12)
+    x.fillStyle=persist?'#cfdef2':'#58647b';x.textAlign='center';x.font='11px Consolas, monospace';x.fillText(freq+'k',u,T+12)
  }
  x.restore();x.fillStyle='#566379';x.textAlign='center';
  const count=focus?4:5;
@@ -1409,13 +1584,29 @@ function showInstrument(m,live){
  $('minuteFill').style.width=n/60*100+'%';
  showDuration(n,minute?.over||0);
  const pl=live?m.instrument:null;
- const carrierOK=n>0&&!current.scanning&&!current.error&&Number.isFinite(minute.offset_hz);
+ const span=minute?.offset_seconds??n;
+ const carrierOK=span>0&&!current.scanning&&!current.error&&Number.isFinite(minute.offset_hz);
  const hz=v=>(v>=.05?'+':'')+(Math.abs(v)<.05?0:v).toFixed(1)+' Гц';
- setReading($('carrierOffset'),carrierOK?hz(minute.offset_hz):'-');
- setReading($('carrierWindow'),carrierOK?'Среднее за '+n+' с':'-');
- $('carrierRefRow').hidden=!(carrierOK&&Number.isFinite(pl?.ref_ppm));
- $('carrierRef').textContent=Number.isFinite(pl?.offset_10mhz_hz)?hz(pl.offset_10mhz_hz):
-     Math.min(n,pl?.ref_windows||0)+' / '+Math.max(n,10)+' с';
+ const ref=Number.isFinite(pl?.ref_ppm),corrected=carrierOK&&ref&&Number.isFinite(pl?.offset_10mhz_hz);
+ setReading($('carrierSource'),corrected?'С поправкой по 10 МГц':'От настройки RX1, без поправки');
+ setReading($('carrierOffset'),carrierOK?hz(corrected?pl.offset_10mhz_hz:minute.offset_hz):'-');
+ setReading($('carrierWindow'),carrierOK?'Среднее за '+span+' с':'-');
+ $('carrierRefRow').hidden=!ref;
+ setReading($('carrierOther'),corrected?'Без поправки':'Оценка по 10 МГц');
+ setReading($('carrierRef'),corrected?hz(minute.offset_hz):Math.min(span,pl?.ref_windows||0)+' / '+Math.max(span,10)+' с');
+  const dial=$('dialOffset'),lock=$('dialLock');
+ const offset=carrierOK?hz(corrected?pl.offset_10mhz_hz:minute.offset_hz):'-';
+ setReading(dial,'Δf '+offset);
+ const raw=carrierOK&&!corrected;
+ if(dial.dataset.raw!==String(raw))dial.dataset.raw=String(raw);
+ const hint='Смещение несущей · '+(carrierOK?$('carrierSource').textContent+' · '+$('carrierWindow').textContent:'-');
+ if(dial.title!==hint)dial.title=hint;
+ const state=!live||!pl?'offline':!ref?'absent':pl.ref_locked?'lock':'wait';
+ if(lock.dataset.state!==state){
+   lock.dataset.state=state;
+   lock.textContent={offline:'10 МГц · -',absent:'○ 10 МГц',wait:'10 МГц · ...',lock:'● 10 МГц LOCK'}[state];
+   lock.title={offline:'Нет данных',absent:'Нет опоры 10 МГц. Удерживается код ЦАП.',wait:'Опора есть. Стабилизация частоты пока не подтверждена.',lock:'Частота стабилизирована. Три окна по 4 с в пределах ±0,08 ppm. Фаза не измеряется.'}[state]
+ }
  $('filterCompare').hidden=!pl;
  $('timingMonitor').hidden=!pl;
  if(!pl)return;

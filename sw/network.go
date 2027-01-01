@@ -96,6 +96,60 @@ func chooseProfile(dir, identity string) netProfile {
 	return netProfile{netSettings{Name: "fmscope", Mode: "dhcp"}, net.HardwareAddr(h[:6]).String()}
 }
 
+// IP.txt is an optional operator override in the root of the FAT partition.
+// Never rewrite it or the saved web address. Removing it restores that address
+// even on cards whose persistent data partition is ext4.
+func cardNetwork(p netProfile, path string) (netProfile, string) {
+	f, err := os.Open(path)
+	if os.IsNotExist(err) {
+		return p, ""
+	}
+	if err != nil {
+		return p, "invalid"
+	}
+	defer f.Close()
+	raw, err := io.ReadAll(io.LimitReader(f, 4097))
+	if err != nil || len(raw) > 4096 {
+		return p, "invalid"
+	}
+	value := ""
+	for _, line := range strings.Split(strings.TrimPrefix(string(raw), "\ufeff"), "\n") {
+		text, _, _ := strings.Cut(line, "#")
+		if text = strings.TrimSpace(text); text == "" {
+			continue
+		}
+		if value != "" {
+			return p, "invalid"
+		}
+		value = text
+	}
+	if value == "" {
+		return p, ""
+	}
+	next := p
+	if strings.EqualFold(value, "dhcp") {
+		next.Mode = "dhcp"
+	} else {
+		if !strings.Contains(value, "/") {
+			value += "/24"
+		}
+		a, err := netip.ParsePrefix(value)
+		if err != nil || !a.Addr().Is4() {
+			return p, "invalid"
+		}
+		next.Mode, next.Address, next.Prefix = "static", a.Addr().String(), a.Bits()
+	}
+	if !next.valid() {
+		return p, "invalid"
+	}
+	return next, "active"
+}
+
+func withAddress(base, address netProfile) netProfile {
+	base.Mode, base.Address, base.Prefix = address.Mode, address.Address, address.Prefix
+	return base
+}
+
 // Called once by /init, before it creates any directories used to detect
 // upgrades. Only strictly validated fields are printed for shell read.
 func bootNetwork() {
@@ -108,6 +162,10 @@ func bootNetwork() {
 		if e := writeProfile("data/network.json", p); e != nil {
 			log.Print(e)
 		}
+	}
+	p, state := cardNetwork(p, "IP.txt")
+	if state != "" {
+		log.Printf("FAT IP.txt %s, boot mode %s", state, p.Mode)
 	}
 	if e := writeProfile(activeNetwork, p); e != nil {
 		log.Print(e)
@@ -135,6 +193,7 @@ func ethernet() (*net.Interface, *net.IPNet) {
 
 func (s *State) networkAPI(path string, active netProfile, available bool, shutdown chan<- os.Signal) http.HandlerFunc {
 	var lock sync.Mutex
+	_, override := cardNetwork(active, filepath.Join(filepath.Dir(path), "..", "IP.txt"))
 	return func(w http.ResponseWriter, r *http.Request) {
 		lock.Lock()
 		defer lock.Unlock()
@@ -142,6 +201,10 @@ func (s *State) networkAPI(path string, active netProfile, available bool, shutd
 		saved, ok := readProfile(path)
 		if !ok {
 			saved = active
+		}
+		webProfile := saved
+		if override == "active" {
+			saved = withAddress(saved, active)
 		}
 		if r.Method == "POST" {
 			if !available || !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") || (r.Header.Get("Origin") != "" && validateWebSocketOrigin(r) != nil) {
@@ -175,7 +238,15 @@ func (s *State) networkAPI(path string, active netProfile, available bool, shutd
 				return
 			}
 			saved = netProfile{cfg, active.MAC}
-			if e = writeProfile(path, saved); e != nil {
+			toStore := saved
+			if override == "active" {
+				if saved != withAddress(saved, active) {
+					apiErr(w, 409, "IP.txt controls the address")
+					return
+				}
+				toStore = withAddress(saved, webProfile)
+			}
+			if e = writeProfile(path, toStore); e != nil {
 				apiErr(w, 500, "Ошибка записи на SD")
 				return
 			}
@@ -188,6 +259,6 @@ func (s *State) networkAPI(path string, active netProfile, available bool, shutd
 			addr = n.String()
 		}
 		_, fallback := os.Stat("/run/direct-ip")
-		jsonReply(w, map[string]any{"active": active, "config": saved.netSettings, "available": available, "pending": active != saved, "ip": addr, "direct": fallback == nil})
+		jsonReply(w, map[string]any{"active": active, "config": saved.netSettings, "available": available, "pending": active != saved, "ip": addr, "direct": fallback == nil, "ip_file": override})
 	}
 }

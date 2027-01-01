@@ -78,35 +78,41 @@ func (c outputConfig) livewire(ip net.IP, seq, version uint32) []byte {
 	if c.Ptime != 5 {
 		return nil
 	}
+	return livewireSources([]outputConfig{c}, ip, seq, version)
+}
+func livewireSources(sources []outputConfig, ip net.IP, seq, version uint32) []byte {
 	a := ip.To4()
-	var term, source lwFields
+	var term lwFields
 	term.field("INDI", 0, 6)
 	term.u32("ADVV", version)
 	term.field("HWID", 8, a[2], a[3])
 	term.field("INIP", 1, a...)
 	term.u16("UDPC", 4000)
-	term.u16("NUMS", 1)
+	term.u16("NUMS", uint16(len(sources)))
 	term.label("ATRN", "LibreFMscope", 32)
-	source.field("INDI", 0, 11)
-	source.u32("PSID", uint32(c.Channel))
-	source.field("SHAB", 7, 0)
-	source.field("FSID", 1, c.group().To4()...)
-	source.field("FAST", 7, 2)
-	source.field("FASM", 7, 1)
-	source.u32("BSID", 0)
-	source.field("BAST", 7, 0)
-	source.field("BASM", 7, 0)
-	source.u32("LPID", uint32(c.Channel))
-	source.field("STPL", 7, 0)
-	source.label("PSNM", c.Name, 16)
 	out := lwFields{3, 0, 2, 7}
 	out = binary.BigEndian.AppendUint32(out, seq)
 	out = append(out, make([]byte, 8)...)
-	out.field("NEST", 0, 4)
+	out.field("NEST", 0, byte(3+len(sources)))
 	out.u16("PVER", 2)
 	out.field("ADVT", 7, 1)
 	out.section("TERM", term)
-	out.section("S001", source)
+	for k, c := range sources {
+		var source lwFields
+		source.field("INDI", 0, 11)
+		source.u32("PSID", uint32(c.Channel))
+		source.field("SHAB", 7, 0)
+		source.field("FSID", 1, c.group().To4()...)
+		source.field("FAST", 7, 2)
+		source.field("FASM", 7, 1)
+		source.u32("BSID", 0)
+		source.field("BAST", 7, 0)
+		source.field("BASM", 7, 0)
+		source.u32("LPID", uint32(c.Channel))
+		source.field("STPL", 7, 0)
+		source.label("PSNM", c.Name, 16)
+		out.section(fmt.Sprintf("S%03d", k+1), source)
+	}
 	return out
 }
 

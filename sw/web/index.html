@@ -1,5 +1,5 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LibreFMscope 0.9.0-beta.11 · Анализатор FM</title>
+<title>LibreFMscope 0.9.0-beta.12 · Анализатор FM</title>
 <script>
 (()=>{
  const url=new URL(location.href);
@@ -14,9 +14,14 @@
 <body><header class="top"><div class="brand">
 <svg viewBox="0 0 42 38" fill="none" stroke="#1b49b6" stroke-width="4" aria-hidden="true"><path d="M2 32H5L11 14L18 32L27 5L35 32H41"/><circle cx="37" cy="8" r="3.5" fill="#df5022" stroke="none"/></svg>
 <div>LibreFM<em>scope</em></div><small>Анализатор радиоэфира</small></div>
-<nav class="toolNav"><button id="openReport">Отчёт PDF</button><button id="openSystem">Система</button><select id="lang" aria-label="Language"><option value="en" lang="en" title="English">EN</option><option value="ru" lang="ru" title="&#1056;&#1091;&#1089;&#1089;&#1082;&#1080;&#1081;">RU</option></select></nav><div class="topright"><span class="build">LibreFMscope 0.9.0-beta.11</span><span id="streamRate"></span><b id="fps">- FPS</b><span class="statuspill bad" id="status">Подключение</span></div></header>
+<nav class="toolNav"><button id="openReport">Отчёт PDF</button><button id="openSystem">Система</button><select id="lang" aria-label="Language"><option value="en" lang="en" title="English">EN</option><option value="ru" lang="ru" title="&#1056;&#1091;&#1089;&#1089;&#1082;&#1080;&#1081;">RU</option></select></nav><div class="topright"><span class="build">LibreFMscope 0.9.0-beta.12</span><span id="streamRate"></span><b id="fps">- FPS</b><span class="statuspill bad" id="status">Подключение</span></div></header>
 <main class="wrap">
-<div class="metrics compactmetrics"><div class="dial"><div class="bigfreq"><span id="freq">104.40</span><span>МГц</span></div><div id="currentStationName" class="small-note" style="margin-top:4px">-</div><div id="dialRDS" hidden></div></div>
+<div class="metrics compactmetrics"><div class="dial"><div class="dialMain"><div class="bigfreq"><span id="freq">104.40</span><span>МГц</span></div><div id="currentStationName" class="small-note" style="margin-top:4px">-</div><div id="dialRDS" hidden></div></div>
+<div class="dialLive">
+<button type="button" id="dialTime" title="Настройки часов">--:--:--</button>
+<span id="dialOffset" tabindex="0">Δf -</span>
+<button type="button" id="dialLock" title="Опорная частота">10 МГц</button>
+</div></div>
 <div class="card metric"><div class="lbl">Уровень RF</div><div><span class="val accentBlue" id="power">-</span><span class="unit">dBFS</span></div><canvas aria-hidden="true" id="trend0"></canvas></div>
 <div class="card metric"><div class="lbl">Пик девиации · 2 с</div><div><span class="val accentOrange" id="deviation">-</span><span class="unit">кГц</span></div><div class="dbtrack peakMini"><div class="dbfill L" id="miniDev"></div><i class="dbmarker limit75"></i><i class="dbmarker hold" id="miniHold"></i></div></div>
 <div class="card metric"><div class="lbl">Мощность MPX</div><div><span class="val" id="minutePower">-</span><span class="unit">dBr</span></div><div class="minuteMeta"><span id="minuteWindow">-</span><span class="minuteLine"><i id="minuteFill"></i></span></div></div>
@@ -91,8 +96,8 @@
 <div class="stationStep"><button id="prevStation" disabled title="Предыдущая станция" aria-label="Предыдущая станция">◀ <span>-</span></button><span>Станции</span><button id="nextStation" disabled title="Следующая станция" aria-label="Следующая станция"><span>-</span> ▶</button></div>
 <div class="carrierBox">
 <div><span>Смещение несущей</span><strong id="carrierOffset">-</strong></div>
-<div class="small-note"><span>От настройки RX1, без поправки</span><span id="carrierWindow">-</span></div>
-<div id="carrierRefRow" hidden><span>Оценка по 10 МГц</span><strong id="carrierRef">-</strong></div>
+<div class="small-note"><span id="carrierSource">От настройки RX1, без поправки</span><span id="carrierWindow">-</span></div>
+<div id="carrierRefRow" hidden><span id="carrierOther">Оценка по 10 МГц</span><strong id="carrierRef">-</strong></div>
 </div>
 <div class="listenhead"><span>Вход RX1</span><span id="gainRead">-</span></div>
 <div class="rxline"><select id="gainMode" aria-label="Режим усиления" disabled><option value="slow_attack">АРУ · медленная</option><option value="fast_attack">АРУ · быстрая</option><option value="manual">Ручное</option></select>
@@ -108,12 +113,20 @@
 <div class="listenrow"><button id="listenButton">▶ Слушать</button><select id="listenChannels" aria-label="Каналы аудио"><option value="stereo">Stereo (L/R)</option><option value="mono">Mono (L+R)</option><option value="left">Только L</option><option value="right">Только R</option><option value="difference">Разность L−R</option></select><label class="small-note" for="listenVolume">Громкость <output id="volumeText"></output></label><input id="listenVolume" type="range" min="0" max="100" value="75" aria-label="Громкость"></div>
 <div id="listenStatus" class="audioStat">Звук выключен</div><div class="audioStat"><a href="/api/audio-wav?seconds=6" title="Сохранить декодированный стереопоток, 6 секунд">↓ Записать WAV 6 с (L/R)</a></div>
 <details id="aoip" class="aoip"><summary>Livewire / AES67 <span id="txState"></span></summary>
+<div class="small-note txCaption">Настройки сетевых выходов</div>
+<div id="txSources" role="group" aria-label="Источник звука">
+<button type="button" aria-pressed="true"><b>RX1</b><span></span><strong></strong></button>
+<button type="button" aria-pressed="false"><b>A</b><span></span><strong></strong></button>
+<button type="button" aria-pressed="false"><b>B</b><span></span><strong></strong></button>
+</div>
 <form id="txForm">
+<label class="txWide" id="txTune" hidden>Частота приёмника архива · МГц<input id="txFreq" type="number" min="87.5" max="108" step="0.01" disabled></label>
 <label>Канал<input id="txChannel" type="number" min="1" max="32767" required></label>
 <label>Имя источника<input id="txName" maxlength="96" required autocomplete="off"></label>
 <label class="txWide">Профиль<select id="txProfile"><option value="5">Livewire Standard · 5 мс · ADVT + SAP</option><option value="1">AES67 RTP · 1 мс · SAP</option></select></label>
 <div id="txInfo" class="txWide small-note"></div>
-<div class="txWide small-note">Стерео RX1 · 48 кГц · L24 · локальные часы, без PTP. При обходе звук следует за настройкой.</div>
+<div class="txWide small-note" id="txMainNote">Стерео RX1 · 48 кГц · L24 · локальные часы, без PTP. При обходе звук следует за настройкой.</div>
+<div class="txWide small-note" id="txAuxNote" hidden>Моно в обоих каналах · 48 кГц · L24 · без PTP. Частота общая с архивом. Передача работает и без записи на SD.</div>
 <label class="txToggle"><input id="txOn" type="checkbox"> Передача</label><button id="txApply" type="submit" class="primary">Применить</button>
 </form>
 <div id="txStatus" class="txStats" hidden>
@@ -159,7 +172,7 @@
 </div></div>
 </aside></div>
 <div class="card surveytable"><div class="panelhead"><h2>Измерения всех FM-станций</h2><span id="stationCount">0 частот</span></div><div class="paneBody"><div class="small-note" style="margin-bottom:9px">При обходе измеряются найденные и сохранённые частоты (~3,6 с на станцию); статистика копится между проходами. Нажми на частоту для ручного контроля.</div><div class="tableScroll"><table class="stationTable"><thead><tr><th>МГц</th><th>Станция / город</th><th>▶</th><th>Визиты</th><th>Средний RF · dBFS</th><th>Средний пик девиации · кГц</th><th>L RMS dBFS</th><th>R RMS dBFS</th><th>Девиация от пилота · кГц</th><th>Девиация от RDS · ≈ кГц</th><th>PI</th><th>PS</th><th>Баланс L−R · дБ</th><th>Корреляция L и R</th><th>Последний приём</th></tr></thead><tbody id="recordsBody"><tr><td colspan="15">Запусти обзор диапазона.</td></tr></tbody></table></div></div></div>
-<div class="rxstats"><span id="renderRate">-</span><span id="acquired">-</span><span id="message">Ожидание данных</span></div><footer class="footer">LibreFMscope 0.9.0-beta.11 · Сборка {{REVISION}} · Оценки по цифровому сигналу · RDS в кГц показан приблизительно при подтверждении CRC · Доступ в локальной сети без пароля<div class="authors">Автор проекта - Денис Корякин. <a href="mailto:denis@strezhi.ru">denis@strezhi.ru</a> · Telegram <a href="https://t.me/Denisfk1985" target="_blank" rel="noopener noreferrer">@Denisfk1985</a><br>Программное обеспечение и логика ПЛИС разработаны при участии ИИ GPT.</div></footer>
+<div class="rxstats"><span id="renderRate">-</span><span id="acquired">-</span><span id="message">Ожидание данных</span></div><footer class="footer">LibreFMscope 0.9.0-beta.12 · Сборка {{REVISION}} · Оценки по цифровому сигналу · RDS в кГц показан приблизительно при подтверждении CRC · Доступ в локальной сети без пароля<div class="authors">Автор проекта - Денис Корякин. <a href="mailto:denis@strezhi.ru">denis@strezhi.ru</a> · Telegram <a href="https://t.me/Denisfk1985" target="_blank" rel="noopener noreferrer">@Denisfk1985</a><br>Программное обеспечение и логика ПЛИС разработаны при участии ИИ GPT.</div></footer>
 </main>
 <dialog id="reportBox" aria-labelledby="reportTitle">
 <div class="toolHeader"><h2 id="reportTitle">Отчёт по радиостанции</h2><button class="dismiss" aria-label="Закрыть">×</button></div>
@@ -200,11 +213,12 @@
 <dialog id="systemBox" aria-labelledby="systemTitle">
 <div class="toolHeader"><h2 id="systemTitle">Система и обновления</h2><button class="dismiss" aria-label="Закрыть">×</button></div>
 <div class="toolBody">
-<div class="toolRow"><b>LibreFMscope 0.9.0-beta.11</b><span id="releaseId"></span></div>
+<div class="toolRow"><b id="appBuild">LibreFMscope 0.9.0-beta.12</b><span id="releaseId"></span></div>
 <p>Автор проекта - Денис Корякин. <a href="mailto:denis@strezhi.ru">denis@strezhi.ru</a> · Telegram <a href="https://t.me/Denisfk1985" target="_blank" rel="noopener noreferrer">@Denisfk1985</a><br>Программное обеспечение и логика ПЛИС разработаны при участии ИИ GPT.</p>
 <details id="netPanel"><summary>Локальная сеть <span id="netNow"></span></summary>
 <div class="clockRow"><span>Имя в сети</span><b id="netActive">-</b></div>
 <div class="clockRow"><span>MAC</span><b id="netMac">-</b></div>
+<p id="fileIP" hidden></p>
 <form id="netForm" autocomplete="off">
 <fieldset id="netFields" disabled>
 <div class="netCols">
@@ -222,12 +236,38 @@
 <p id="netInfo" role="status"></p>
 <button id="netRestart" class="primary" type="button" hidden>Применить и перезагрузить плату</button>
 </details>
-<section id="timingMonitor" hidden><h3>Опора и время</h3>
+<button id="manageOutputs" type="button">Livewire / AES67 · Настройки выходов</button>
+<section id="timingMonitor" hidden><h3>Опорная частота</h3>
+<div class="clockRow" id="clockStatus" hidden><span id="clockMode"></span><b id="clockPhase"></b></div>
+<div class="clockRow"><span>ЦАП · 12 бит</span><b id="dacReading"></b></div>
+<details id="clockDetails"><summary>Калибровка и диагностика</summary>
 <div class="clockRow" id="refClock"><span>10 MHz <span id="refLED" hidden></span></span><b id="refReading"></b></div>
 <p id="refLEDNote" hidden>D10 показывает наличие внешней опоры после проверки за секунду. Фазовую синхронизацию он не подтверждает.</p>
 <div class="clockRow"><span>PPS</span><b id="ppsReading"></b></div>
-<div class="clockRow"><span>ЦАП · 12 бит</span><b id="dacReading"></b></div>
-<p>Показан уход частоты дискретизации за секунду. Оценка смещения несущей по 10 МГц требует от 10 до 60 с устойчивой опоры. Подстройка генератора выключена.</p></section>
+<div id="clockControls" hidden>
+<div class="clockRow"><span>Ошибка за 4 с</span><b id="clockError">-</b></div>
+<div class="clockRow"><span>EEPROM · LD v1</span><b id="clockSaved">-</b></div>
+<form id="clockForm">
+<label for="clockCode">Ручной код ЦАП</label>
+<div class="clockInput"><input type="range" min="0" max="4095" step="1" id="clockSlider" aria-label="Ручной код ЦАП"><input id="clockCode" type="number" min="0" max="4095" required step="1"></div>
+<div class="clockActions"><button type="submit" id="clockManual">Применить вручную</button><button type="button" class="primary" id="clockAuto">Авто · 10 МГц</button></div>
+</form>
+</div>
+<p>Код подтверждает команду SPI. Подстройка действует на все приёмники. Без 10 МГц сохраняется последний код. Авто записывает калибровку после трёх проверок в пределах ±0,08 ppm.</p></details>
+<p id="clockWarning" role="status"></p></section>
+<details id="timePanel"><summary>Часы и сервер NTP <span id="timeSource">-</span></summary>
+<div class="clockRow"><span>Местное время</span><b id="timeReading">-</b></div>
+<div class="clockRow"><span>Последняя сверка</span><b id="timeSync">-</b></div>
+<form id="timeForm" autocomplete="off">
+<label>Сервер NTP · IPv4 или имя<input id="timeServer" type="text" placeholder="time.cloudflare.com" required maxlength="253" spellcheck="false"></label>
+<details id="timeNetwork"><summary>Шлюз и DNS для статического IP</summary>
+<label>Шлюз для NTP<input id="timeGateway" type="text" placeholder="192.168.1.1" inputmode="decimal"></label>
+<label>DNS для NTP<input id="timeDNS" type="text" placeholder="192.168.1.1" inputmode="decimal"></label>
+<p>Для сервера в своей подсети достаточно его IP. При DHCP адреса задаёт роутер.</p></details>
+<button type="submit" class="primary" id="timeSave" disabled>Сохранить и сверить</button>
+<p id="timeMessage" role="status"></p></form>
+<p>Сверка каждые 30 минут. Часовой пояс берётся из браузера. NTP задаёт время анализатора, опора 10 МГц стабилизирует частоту.</p>
+</details>
 <section id="performancePanel"><h3>Скорость обновления</h3>
 <div class="clockRow"><span>Плата · сформировано кадров</span><b id="sourceRate">-</b></div>
 <div class="clockRow"><span>Браузер · получено кадров</span><b id="inputRate">-</b></div>

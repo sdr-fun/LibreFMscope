@@ -42,6 +42,11 @@ type recordJob struct {
 	since  time.Time
 }
 type Recorder struct {
+	feeds    [2]*AudioHub
+	filters  [2]monoInterpolator
+	settle   [2]time.Time
+	tuning   string
+	tuningMu sync.Mutex
 	updating bool
 	hw       *hardware
 	mu       sync.Mutex
@@ -52,7 +57,7 @@ type Recorder struct {
 }
 
 func newRecorder(dir string) *Recorder {
-	a := &Recorder{dir: dir}
+	a := &Recorder{dir: dir, feeds: [2]*AudioHub{NewAudioHub(), NewAudioHub()}}
 	a.states[0].Freq = 104.4
 	a.states[1].Freq = 100.8
 	return a
@@ -81,7 +86,12 @@ func (a *Recorder) audio(words []uint32, dc, de *[2]float64) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	for k, j := range a.jobs {
-		if j == nil {
+		feed := a.feeds[k]
+		send := feed != nil && feed.sending() && !time.Now().Before(a.settle[k])
+		if !send {
+			a.filters[k] = monoInterpolator{}
+		}
+		if j == nil && !send {
 			dc[k] = 0
 			de[k] = 0
 			continue
@@ -93,7 +103,12 @@ func (a *Recorder) audio(words []uint32, dc, de *[2]float64) {
 			de[k] += .46473857 * (x - dc[k] - de[k])
 			encodePCM16(&buf, de[k]/19200)
 		}
-		a.send(k, buf)
+		if send {
+			feed.publish(a.filters[k].stereo(buf))
+		}
+		if j != nil {
+			a.send(k, buf)
+		}
 	}
 }
 func (a *Recorder) demoPCM(pcm []byte) {
@@ -165,8 +180,9 @@ func (a *Recorder) start(k int, freq float64) error {
 		_ = os.Remove(dir)
 		return errors.New("Канал уже записывается")
 	}
-	if a.hw != nil {
-		a.hw.set(12+4*k, stepFor(freq))
+	if err := a.tuneLocked(k, freq); err != nil {
+		_ = os.Remove(dir)
+		return err
 	}
 	j := &recordJob{folder: filepath.Base(dir), q: make(chan []byte, 512), stop: make(chan struct{}), done: make(chan struct{}), since: time.Now()}
 	a.jobs[k] = j
@@ -234,6 +250,7 @@ func (a *Recorder) handle(w http.ResponseWriter, r *http.Request) {
 	if r.Method == "POST" {
 		var body struct {
 			Channel int
+			Tune    bool
 			Freq    float64
 			Active  bool
 		}
@@ -241,13 +258,27 @@ func (a *Recorder) handle(w http.ResponseWriter, r *http.Request) {
 			apiErr(w, 400, "Неверный канал")
 			return
 		}
-		if body.Active {
+		if body.Tune {
+			a.mu.Lock()
+			err := a.tuneLocked(body.Channel, body.Freq)
+			a.mu.Unlock()
+			if err != nil {
+				apiErr(w, 409, err.Error())
+				return
+			}
+		} else if body.Active {
 			if err := a.start(body.Channel, body.Freq); err != nil {
 				apiErr(w, 409, err.Error())
 				return
 			}
 		} else {
 			a.stop(body.Channel)
+		}
+		if body.Tune || body.Active {
+			if err := a.saveTuners(); err != nil {
+				apiErr(w, 500, "Tuned but could not save frequency")
+				return
+			}
 		}
 		jsonReply(w, map[string]bool{"ok": true})
 		return

@@ -25,7 +25,7 @@ func TestMinutePower(t *testing.T) {
 			t.Fatal(m.display)
 		}
 	}
-	if m.display.Seconds != 60 || m.display.Over != 0 || m.display.Power != 0 || math.Abs(m.display.OffsetHz-2159.375-19000/math.Sqrt2) > .001 {
+	if m.display.Seconds != 60 || m.display.Over != 0 || m.display.Power != 0 || math.Abs(m.display.OffsetHz-2159.375-19000/math.Sqrt2+(1+38000/math.Sqrt2)/(61*mpxRate)) > .001 {
 		t.Fatal(m.display)
 	}
 }
@@ -98,7 +98,7 @@ func TestReportHistory(t *testing.T) {
 
 func TestCarrierOffsetAndGates(t *testing.T) {
 	var m liveMinute
-	for n := 0; n < mpxRate*61; n++ {
+	for n := 0; n < mpxRate*(carrierWindow+1); n++ {
 		ac := float64(7000)
 		if n%2 == 0 {
 			ac = -ac
@@ -117,20 +117,24 @@ func TestCarrierOffsetAndGates(t *testing.T) {
 	}
 	var h referenceHistory
 	ref := 2.0
-	for j := 0; j < 60; j++ {
+	for j := 0; j < carrierWindow; j++ {
 		for poll := 0; poll < 31; poll++ {
 			r := &PLReading{Ref: &ref, refSeq: uint8(240 + j)}
-			h.observe(r, m.display, 104.4)
-			if r.RefWindows != j+1 || (j < 59) != (r.EstimatedHz == nil) {
+			window := m.display
+			window.Seconds = window.OffsetSeconds
+			h.observe(r, window, 104.4)
+			if r.RefWindows != j+1 || (j < carrierWindow-1) != (r.EstimatedHz == nil) {
 				t.Fatal(j, poll, r)
 			}
-			if j == 59 && math.Abs(*r.EstimatedHz-(-2159.375+104.397840625*2)) > 1e-6 {
+			if j == carrierWindow-1 && math.Abs(*r.EstimatedHz-(-2159.375+104.397840625*2)) > 1e-6 {
 				t.Fatal(*r.EstimatedHz)
 			}
 		}
 	}
 	r := &PLReading{Ref: &ref, refSeq: h.seq + 2}
-	h.observe(r, m.display, 104.4)
+	window := m.display
+	window.Seconds = window.OffsetSeconds
+	h.observe(r, window, 104.4)
 	if r.EstimatedHz != nil || r.RefWindows != 1 {
 		t.Fatal(r)
 	}
