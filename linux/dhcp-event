@@ -1,0 +1,32 @@
+#!/bin/sh
+# BusyBox udhcpc supplies the address and mask. Do not disturb audio on
+# an ordinary lease renewal. A direct cable gets the historical address.
+export PATH=/bin:/sbin
+case "$1" in
+    deconfig)
+        [ -f /run/lease ] || exit 0
+        rm -f /run/lease
+        ip addr flush dev eth0
+        ;;
+    leasefail)
+        [ ! -f /run/direct-ip ] && [ ! -f /run/lease ] || exit 0
+        ip addr add 10.0.9.126/24 dev eth0 || exit 1
+        touch /run/direct-ip
+        echo "FMscope direct cable"
+        ;;
+    bound|renew)
+        [ -n "$ip" ] && [ -n "$subnet" ] || exit 1
+        gateway="${router%% *}"
+        next="$ip $subnet $gateway"
+        if [ -f /run/lease ] && [ "$(cat /run/lease)" = "$next" ]; then exit 0; fi
+        ip addr flush dev eth0
+        rm -f /run/direct-ip
+        ifconfig eth0 "$ip" netmask "$subnet" up || exit 1
+        if [ -n "$gateway" ]; then ip route replace default via "$gateway" dev eth0; fi
+        echo "$next" > /run/lease
+        echo "FMscope DHCP lease"
+        ;;
+    *) exit 0 ;;
+esac
+ip route replace 224.0.0.0/4 dev eth0
+ip addr show eth0

@@ -28,5 +28,5 @@ else
 fi
 chmod 600 /etc/dropbear/hostkey
 echo "FMscope SSH enabled on eth0"
-exec /usr/sbin/dropbear -E -r /etc/dropbear/hostkey -p 10.0.9.126:22
+exec /usr/sbin/dropbear -E -r /etc/dropbear/hostkey -p 22
 

@@ -350,3 +350,17 @@ p.toolFine{font-size:12px}
 #minuteCount{font-size:clamp(10px,1vw,12px);line-height:1.1}
 @media(min-width:761px) and (max-width:1070px),(max-width:420px){.metric .lbl{letter-spacing:.45px;font-size:10px}.metric[data-help] .lbl:after{width:10px;height:10px;margin-left:4px}}
 @media(max-width:365px){#minuteOver{font-size:21px}}
+
+#netPanel{margin:14px 0;border-top:1px solid var(--rule);padding-top:12px}
+#netPanel summary{font-weight:600;cursor:pointer}
+#netNow{color:var(--muted);font:12px var(--mono);display:inline-block;margin-left:6px}
+#netPanel .clockRow{flex-wrap:wrap;gap:5px}
+#netActive,#netInfo{overflow-wrap:anywhere}
+#netFields{padding:0;margin:6px 0 0;min-width:0;border:0}
+#netPanel .netCols:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#netPanel label{margin:5px 0}
+#netPanel input,#netPanel select{height:39px;min-width:0}
+#netPanel p{margin:7px 0 10px}
+#netPanel p.warn{color:#ae340f}
+#netSave{color:var(--blue);font-weight:600}
+@media(max-width:480px){#netPanel .netCols:not([hidden]){grid-template-columns:minmax(0,1fr);gap:0}}

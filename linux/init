@@ -8,13 +8,6 @@ exec </dev/console >/dev/console 2>&1
 hostname LibreFMscope
 ip link set lo up
 ip addr add 127.0.0.1/8 dev lo 2>/dev/null || true
-# Local, unique MAC for this receiver even with a stock U-Boot environment.
-ip link set eth0 down
-ip link set eth0 address 02:0a:00:09:00:7e
-ip addr add 10.0.9.126/24 dev eth0
-ip link set eth0 up
-ip route add 224.0.0.0/4 dev eth0
-ip addr show eth0
 i=0
 while [ ! -b /dev/mmcblk0p1 ] && [ "$i" -lt 12 ]; do sleep 1; i=$((i+1)); done
 mount_storage() {
@@ -37,17 +30,38 @@ mount_storage() {
     echo "FMscope protected boot, ext4 data"
 }
 app=/sd/fmscope.fmu
-if mount_storage && mkdir -p /sd/data/archive; then
+if mount_storage && mkdir -p /sd/data; then
     if [ "$FMSCOPE_SPLIT" = 1 ]; then app=/sd/data/fmscope.fmu; fi
     echo "FMscope SD ready"
     cd /sd || exit
     archive=data/archive
-    /bin/ssh-start &
 else
     echo "FMscope SD unavailable, archive disabled"
     cd /tmp || exit
     mkdir -p data
     archive=/proc/fmscope-no-sd
+fi
+# Read the validated profile without evaluating SD text as shell commands.
+/bin/fmscope -network-init > /run/eth0.conf
+if ! read -r mode name mac address < /run/eth0.conf; then
+    mode=static name=fmscope mac=02:0a:00:09:00:7e address=10.0.9.126/24
+fi
+hostname "$name"
+ip link set eth0 down
+ip link set eth0 address "$mac"
+ip link set eth0 up
+echo "FMscope eth0 $mode $name $mac"
+if [ "$mode" = dhcp ]; then
+    # Keep looking for a router even when the direct cable address is active.
+    (udhcpc -f -i eth0 -t 3 -T 2 -A 15 -s /bin/dhcp-event -x "hostname:$name" || /bin/dhcp-event leasefail) &
+else
+    ip addr add "$address" dev eth0
+    ip route add 224.0.0.0/4 dev eth0
+    ip addr show eth0
+fi
+if [ "$archive" = data/archive ]; then
+    mkdir -p /sd/data/archive
+    /bin/ssh-start &
 fi
 # Reap the Go process here and restart if it exits.
 while :; do

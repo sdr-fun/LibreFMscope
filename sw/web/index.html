@@ -1,5 +1,5 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LibreFMscope 0.9.0-beta.9 · Анализатор FM</title>
+<title>LibreFMscope 0.9.0-beta.10 · Анализатор FM</title>
 <script>
 (()=>{
  const url=new URL(location.href);
@@ -14,7 +14,7 @@
 <body><header class="top"><div class="brand">
 <svg viewBox="0 0 42 38" fill="none" stroke="#1b49b6" stroke-width="4" aria-hidden="true"><path d="M2 32H5L11 14L18 32L27 5L35 32H41"/><circle cx="37" cy="8" r="3.5" fill="#df5022" stroke="none"/></svg>
 <div>LibreFM<em>scope</em></div><small>Анализатор радиоэфира</small></div>
-<nav class="toolNav"><button id="openReport">Отчёт PDF</button><button id="openSystem">Система</button><select id="lang" aria-label="Language"><option value="en" lang="en" title="English">EN</option><option value="ru" lang="ru" title="&#1056;&#1091;&#1089;&#1089;&#1082;&#1080;&#1081;">RU</option></select></nav><div class="topright"><span class="build">LibreFMscope 0.9.0-beta.9</span><span id="streamRate"></span><b id="fps">- FPS</b><span class="statuspill bad" id="status">Подключение</span></div></header>
+<nav class="toolNav"><button id="openReport">Отчёт PDF</button><button id="openSystem">Система</button><select id="lang" aria-label="Language"><option value="en" lang="en" title="English">EN</option><option value="ru" lang="ru" title="&#1056;&#1091;&#1089;&#1089;&#1082;&#1080;&#1081;">RU</option></select></nav><div class="topright"><span class="build">LibreFMscope 0.9.0-beta.10</span><span id="streamRate"></span><b id="fps">- FPS</b><span class="statuspill bad" id="status">Подключение</span></div></header>
 <main class="wrap">
 <div class="metrics compactmetrics"><div class="dial"><div class="bigfreq"><span id="freq">104.40</span><span>МГц</span></div><div id="currentStationName" class="small-note" style="margin-top:4px">-</div><div id="dialRDS" hidden></div></div>
 <div class="card metric"><div class="lbl">Уровень RF</div><div><span class="val accentBlue" id="power">-</span><span class="unit">dBFS</span></div><canvas aria-hidden="true" id="trend0"></canvas></div>
@@ -159,7 +159,7 @@
 </div></div>
 </aside></div>
 <div class="card surveytable"><div class="panelhead"><h2>Измерения всех FM-станций</h2><span id="stationCount">0 частот</span></div><div class="paneBody"><div class="small-note" style="margin-bottom:9px">При обходе измеряются найденные и сохранённые частоты (~3,6 с на станцию); статистика копится между проходами. Нажми на частоту для ручного контроля.</div><div class="tableScroll"><table class="stationTable"><thead><tr><th>МГц</th><th>Станция / город</th><th>▶</th><th>Визиты</th><th>Средний RF · dBFS</th><th>Средний пик девиации · кГц</th><th>L RMS dBFS</th><th>R RMS dBFS</th><th>Девиация от пилота · кГц</th><th>Девиация от RDS · ≈ кГц</th><th>PI</th><th>PS</th><th>Баланс L−R · дБ</th><th>Корреляция L и R</th><th>Последний приём</th></tr></thead><tbody id="recordsBody"><tr><td colspan="15">Запусти обзор диапазона.</td></tr></tbody></table></div></div></div>
-<div class="rxstats"><span id="renderRate">-</span><span id="acquired">-</span><span id="message">Ожидание данных</span></div><footer class="footer">LibreFMscope 0.9.0-beta.9 · Сборка {{REVISION}} · Оценки по цифровому сигналу · RDS в кГц показан приблизительно при подтверждении CRC · Доступ в локальной сети без пароля<div class="authors">Автор проекта - Денис Корякин. <a href="mailto:denis@strezhi.ru">denis@strezhi.ru</a> · Telegram <a href="https://t.me/Denisfk1985" target="_blank" rel="noopener noreferrer">@Denisfk1985</a><br>Программное обеспечение и логика ПЛИС разработаны при участии ИИ GPT.</div></footer>
+<div class="rxstats"><span id="renderRate">-</span><span id="acquired">-</span><span id="message">Ожидание данных</span></div><footer class="footer">LibreFMscope 0.9.0-beta.10 · Сборка {{REVISION}} · Оценки по цифровому сигналу · RDS в кГц показан приблизительно при подтверждении CRC · Доступ в локальной сети без пароля<div class="authors">Автор проекта - Денис Корякин. <a href="mailto:denis@strezhi.ru">denis@strezhi.ru</a> · Telegram <a href="https://t.me/Denisfk1985" target="_blank" rel="noopener noreferrer">@Denisfk1985</a><br>Программное обеспечение и логика ПЛИС разработаны при участии ИИ GPT.</div></footer>
 </main>
 <dialog id="reportBox" aria-labelledby="reportTitle">
 <div class="toolHeader"><h2 id="reportTitle">Отчёт по радиостанции</h2><button class="dismiss" aria-label="Закрыть">×</button></div>
@@ -200,8 +200,28 @@
 <dialog id="systemBox" aria-labelledby="systemTitle">
 <div class="toolHeader"><h2 id="systemTitle">Система и обновления</h2><button class="dismiss" aria-label="Закрыть">×</button></div>
 <div class="toolBody">
-<div class="toolRow"><b>LibreFMscope 0.9.0-beta.9</b><span id="releaseId"></span></div>
+<div class="toolRow"><b>LibreFMscope 0.9.0-beta.10</b><span id="releaseId"></span></div>
 <p>Автор проекта - Денис Корякин. <a href="mailto:denis@strezhi.ru">denis@strezhi.ru</a> · Telegram <a href="https://t.me/Denisfk1985" target="_blank" rel="noopener noreferrer">@Denisfk1985</a><br>Программное обеспечение и логика ПЛИС разработаны при участии ИИ GPT.</p>
+<details id="netPanel"><summary>Локальная сеть <span id="netNow"></span></summary>
+<div class="clockRow"><span>Имя в сети</span><b id="netActive">-</b></div>
+<div class="clockRow"><span>MAC</span><b id="netMac">-</b></div>
+<form id="netForm" autocomplete="off">
+<fieldset id="netFields" disabled>
+<div class="netCols">
+<label>Имя устройства<input id="netName" type="text" required maxlength="63" placeholder="fmscope" spellcheck="false" autocapitalize="none"></label>
+<label>Режим IPv4<select id="netMode"><option value="dhcp">DHCP · автоматически</option><option value="static">Статический</option></select></label>
+</div>
+<div class="netCols" id="netStatic" hidden>
+<label>IP-адрес<input id="netAddress" type="text" placeholder="192.168.1.126" inputmode="decimal"></label>
+<label>Префикс сети<input id="netPrefix" type="number" min="1" max="30" step="1" placeholder="24"></label>
+</div>
+<p id="netHelp">В имени нужна хотя бы одна латинская буква. Можно добавить цифры и дефисы внутри имени. Суффикс .local добавится сам.</p>
+<p id="netModeHelp"></p>
+<button type="submit" id="netSave">Сохранить настройки сети</button>
+</fieldset></form>
+<p id="netInfo" role="status"></p>
+<button id="netRestart" class="primary" type="button" hidden>Применить и перезагрузить плату</button>
+</details>
 <section id="timingMonitor" hidden><h3>Опора и время</h3>
 <div class="clockRow"><span>10 MHz</span><b id="refReading"></b></div>
 <div class="clockRow"><span>PPS</span><b id="ppsReading"></b></div>

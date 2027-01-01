@@ -1,9 +1,9 @@
 """Install the next signed LibreFMscope application or system on the associated receiver.
 Run after build/sign.ps1 on the Windows build PC. The receiver verifies the signature.
 """
-import json,http.client,sys,time,struct
+import json,http.client,sys,time,struct,os
 from pathlib import Path
-node="10.0.9.126"
+node=os.environ.get('FMSCOPE_HOST','fmscope.local')
 def query(path,body=None):
     con=http.client.HTTPConnection(node,timeout=4 if body is None else 240)
     try:
@@ -25,7 +25,7 @@ if __name__=="__main__":
         sys.exit("Invalid package format")
     version=struct.unpack_from("<I",data,8)[0]
     old=query("/api/update")
-    if old.get('model')!='LibreFMscope' or not old.get('available') or version<=old['revision']:
+    if old.get('model')!='LibreFMscope' or not old.get('available') or version<old['revision'] or (version==old['revision'] and not (full and old.get('needsSystem'))):
         sys.exit("Expected a newer package and a receiver with SD available")
     if any(c['Active'] or c['Stopping'] for c in query('/api/archive')['channels']):
         sys.exit("Recording active. Stop A/B before updating.")
@@ -47,10 +47,11 @@ if __name__=="__main__":
     for _ in range(90 if full else 45):
         time.sleep(2)
         try:
-            if query("/api/update")["revision"]==version:
+            info=query('/api/update')
+            if info['revision']==version and not (full and info.get('needsSystem')):
                 st=query("/api/status")
                 if st.get('streaming') and not st.get('demo') and not st.get('error'):
-                    print("Verified revision",version,"live at http://10.0.9.126/")
+                    print("Verified revision",version,f"live at http://{node}/")
                     break
         except (OSError,ValueError,http.client.HTTPException,RuntimeError):
             pass

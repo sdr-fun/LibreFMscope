@@ -6,13 +6,14 @@ from collections import Counter
 import argparse
 arg=argparse.ArgumentParser()
 arg.add_argument('--metadata-only',action='store_true')
-arg.add_argument('--host',default='10.0.9.126')
+arg.add_argument('--host',default='fmscope.local')
 arg.add_argument('--channel',type=int,default=9126)
 arg.add_argument('--seconds',type=int,default=20)
 arg.add_argument('--e1',type=Path)
 arg.add_argument('--interval',type=int,default=60)
 arg.add_argument('--report',type=Path)
 args=arg.parse_args()
+args.host=socket.gethostbyname(args.host)
 if args.e1:
     sys.path.insert(0,str(args.e1))
     from livewire_discovery import decode

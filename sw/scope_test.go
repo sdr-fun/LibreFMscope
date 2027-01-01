@@ -13,6 +13,8 @@ import (
 )
 
 func TestSDP(t *testing.T) {
+	id := identity{"studio", "192.168.22.73", legacyMAC}
+	uuid, urlBase := id.uuid(), id.url()
 	for _, st := range []string{"upnp:rootdevice", kind, uuid, "ssdp:all", "bogus"} {
 		n := 1
 		if st == "ssdp:all" {
@@ -20,23 +22,23 @@ func TestSDP(t *testing.T) {
 		} else if st == "bogus" {
 			n = 0
 		}
-		lines := ssdp(st, false)
+		lines := id.ssdp(st, false)
 		if len(lines) != n {
 			t.Fatal(st)
 		}
 		for _, line := range lines {
-			if !strings.Contains(line, "LOCATION: http://10.0.9.126/device.xml\r\n") || !strings.Contains(line, uuid) {
+			if !strings.Contains(line, "LOCATION: http://192.168.22.73/device.xml\r\n") || !strings.Contains(line, uuid) {
 				t.Fatal(line)
 			}
 		}
 	}
 	w := httptest.NewRecorder()
-	description(w, nil)
+	id.describe(w)
 	var root struct {
 		Label string `xml:"device>friendlyName"`
 		URL   string `xml:"device>presentationURL"`
 	}
-	if xml.Unmarshal(w.Body.Bytes(), &root) != nil || root.Label != "LibreFMscope" || root.URL != urlBase {
+	if xml.Unmarshal(w.Body.Bytes(), &root) != nil || root.Label != "LibreFMscope (studio)" || root.URL != urlBase {
 		t.Fatal(root)
 	}
 }

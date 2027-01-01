@@ -62,13 +62,13 @@ with tempfile.TemporaryDirectory(dir=root/'work') as d:
             page.wait_for_function('()=>Object.values(traces).every(a=>a.n>10)',timeout=5000)
             assert page.evaluate("()=>{traces.hist.reset.click();return traces.hist.n===0}")
             print('PASS all four traces, reset, linear power averaging and frequency invalidation')
-            page.screenshot(path=str(root/'reports/beta/panel139.png'))
+            page.screenshot(path=str(root/'reports/beta/panel140.png'))
             for w in [1400,1130,980,810,760,450,360]:
                 page.set_viewport_size({'width':w,'height':845})
                 page.wait_for_timeout(120)
                 width=page.evaluate('document.documentElement.scrollWidth')
                 assert width<=w+1,(w,width)
-            page.screenshot(path=str(root/'reports/beta/mobile139.png'))
+            page.screenshot(path=str(root/'reports/beta/mobile140.png'))
             browser.close()
             assert not errors,errors[:5]
             print('PASS layout')

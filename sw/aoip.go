@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"log"
 	"math/rand/v2"
@@ -75,7 +76,11 @@ func outputSocket(ip net.IP, port int) (*net.UDPConn, error) {
 	return c, nil
 }
 func (o *audioOutput) start() error {
-	r := &audioRun{cfg: o.cfg, ip: net.ParseIP(nodeIP).To4(), in: make(chan []byte, 48), stop: make(chan struct{}), done: make(chan struct{})}
+	_, addr := ethernet()
+	if addr == nil {
+		return errors.New("Waiting for Ethernet IPv4")
+	}
+	r := &audioRun{cfg: o.cfg, ip: addr.IP.To4(), in: make(chan []byte, 48), stop: make(chan struct{}), done: make(chan struct{})}
 	r.sdp = r.cfg.sdp(r.ip, 1+(rand.Uint64()>>2))
 	var e error
 	r.media, e = net.DialUDP("udp4", &net.UDPAddr{IP: r.ip, Port: 5004}, &net.UDPAddr{IP: r.cfg.group(), Port: 5004})
@@ -108,6 +113,21 @@ func (o *audioOutput) start() error {
 	o.hub.mu.Unlock()
 	go r.send()
 	return nil
+}
+
+// Preserve the channel, but withdraw and re-announce the stream when
+// the DHCP client changes the source address.
+func (o *audioOutput) rebind(ip net.IP) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if !o.available || !o.cfg.Enabled || (o.running != nil && o.running.ip.Equal(ip)) {
+		return
+	}
+	o.stop()
+	o.issue = ""
+	if err := o.start(); err != nil {
+		o.issue = err.Error()
+	}
 }
 func (o *audioOutput) stop() {
 	if r := o.running; r != nil {

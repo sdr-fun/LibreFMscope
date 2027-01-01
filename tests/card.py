@@ -26,6 +26,12 @@ with tempfile.TemporaryDirectory() as tmp:
         if split:
             fs.makedir('data')
             fs.writebytes('FMSDATA.TAG',b'FMscope-v1\n')
+        case=os.environ.get('TEST_NETWORK')
+        if case in ('legacy','static') and not split:
+            fs.makedir('data')
+            fs.makedir('data/archive')
+            if case=='static':
+                fs.writebytes('data/network.json',b'{"mode":"static","name":"studio-7","address":"192.168.26.64","prefix":24,"mac":"02:01:02:03:04:05"}')
         for x in files:
             if x.is_file():
                 fs.writebytes(x.name,x.read_bytes())

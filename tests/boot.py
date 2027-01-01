@@ -30,13 +30,19 @@ with socket.socket() as sock:
 path=root/'reports/uboot.log'
 with socket.socket() as sock:
     sock.bind(("127.0.0.1",0));sshport=sock.getsockname()[1]
+case=os.getenv('TEST_NETWORK','dhcp')
+address={'dhcp':'192.168.26.15','static':'192.168.26.64','legacy':'10.0.9.126','direct':'10.0.9.126'}[case]
+network=address.rsplit('.',1)[0]+'.0/24'
 cmd=[qemu,"-M","xilinx-zynq-a9","-m","1024M","-smp","1","-display","none","-monitor","none",
-     "-serial","stdio","-nic",f"user,restrict=on,net=10.0.9.0/24,hostfwd=tcp:127.0.0.1:{port}-10.0.9.126:80,hostfwd=tcp:127.0.0.1:{sshport}-10.0.9.126:22",
+     "-serial","stdio","-nic",f"user,restrict=on,net={network},hostfwd=tcp:127.0.0.1:{port}-{address}:80,hostfwd=tcp:127.0.0.1:{sshport}-{address}:22",
      "-kernel",str(root/"board/stock/u-boot.elf"),"-drive",f"file={virtual.name},if=sd,format=raw,snapshot=on","-no-reboot"]
-def query(url):
+if case=='direct':
+    cmd[cmd.index('-nic')+1]='none'
+def query(url,payload=None):
     con=http.client.HTTPConnection("127.0.0.1",port,timeout=4)
     try:
-        con.request("GET",url)
+        if payload is None: con.request("GET",url)
+        else:con.request("POST",url,json.dumps(payload),{"Content-Type":"application/json"})
         resp=con.getresponse()
         data=resp.read()
         assert resp.status==200, str(data[:100])
@@ -55,6 +61,11 @@ with path.open('wb') as f:
                 p.stdin.write(b"\nrun sdboot\n");p.stdin.flush()
                 issued=True
             if b"FMscope :80" in log:
+                if case=='direct':
+                    if b'FMscope direct cable' in log and b'10.0.9.126/24' in log:
+                        print('PASS direct cable without DHCP')
+                        sys.exit(0)
+                    continue
                 try:
                     page=query("/")
                     if b"LibreFM" in page:break
@@ -62,7 +73,13 @@ with path.open('wb') as f:
                     pass
         else:raise RuntimeError("timeout")
         assert log.count(b"Verifying Checksum ... OK")>=2 and b"system.dtb" in log
-        assert b'10.0.9.126/24' in log and b'FMscope SD ready' in log
+        assert (address+'/24').encode() in log and b'FMscope SD ready' in log
+        net=json.loads(query('/api/network'))
+        assert net['available'] and not net['pending'] and net['ip']==address+'/24',net
+        assert net['active']['mode']==('dhcp' if case=='dhcp' else 'static'),net
+        assert net['active']['name']==('studio-7' if case=='static' else 'fmscope'),net
+        if case=='legacy':assert net['active']['mac']=='02:0a:00:09:00:7e'
+        print('PASS',case,net)
         if os.getenv('TEST_SPLIT_FS'):
             assert json.loads(query('/api/update'))['protected']
             assert b'FMscope protected boot' in log
@@ -77,10 +94,18 @@ with path.open('wb') as f:
         assert query('/live.js')==(root/'sw/web/live.js').read_bytes()
         status=json.loads(query("/api/status"))
         assert not status["demo"] and not status["streaming"] and "ad9361-phy" in status["error"],status['error']
-        assert b'http://10.0.9.126/' in query('/device.xml')
+        assert ('http://'+address+'/').encode() in query('/device.xml')
         a=json.loads(query('/api/archive'))
         assert a['free']>0
-        print("PASS sdboot, CRCs, Linux, SD, static IP, HTTP/80, UPnP XML, no fake data without hardware")
+        print("PASS sdboot, CRCs, Linux, SD, IPv4, HTTP/80, UPnP XML, no fake data without hardware")
+        # The guest uses a disposable overlay. Saving must not break the
+        # current HTTP connection or change discovery until reboot.
+        changed=dict(name='lab-radio',mode='static',address='192.168.42.8',prefix=24)
+        staged=json.loads(query('/api/network',changed))
+        assert staged['config']==changed and staged['active']==net['active'] and staged['pending']
+        assert staged==json.loads(query('/api/network'))
+        assert not json.loads(query('/api/network',net['config']))['pending']
+        print('PASS stage and revert network settings over HTTP')
         if os.getenv("CHECK_SSH"):
             import paramiko
             for attempt in range(100):

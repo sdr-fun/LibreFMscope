@@ -8,17 +8,17 @@
 
 Use a **LibreSDR Rev.5**. Check your hardware first if the pinout, radio or reference differs. Keep your working card as a backup. Use a spare blank card of 4 GB or larger.
 
-Open **Releases → v0.9.0-beta.9 → Assets** on the project page. If you see only source code, check that you have opened the pre-release page.
+Open **Releases → v0.9.0-beta.10 → Assets** on the project page. If you see only source code, check that you have opened the pre-release page.
 
 | What you have | File to download |
 |---|---|
-| A blank MBR card with FAT32 as its first partition | **LibreFMscope-0.9.0-beta.9-SD.zip** |
-| An unpartitioned, GPT or exFAT card, or a need for journaled storage | **LibreFMscope-0.9.0-beta.9-4GB-ext4.img.gz** |
-| A working unit that only needs the application updated | **LibreFMscope-0.9.0-beta.9.fmu** |
-| A working unit that needs Linux and FPGA updates as well | **LibreFMscope-0.9.0-beta.9.fms** |
-| A development setup for exploring or changing the project | **LibreFMscope-0.9.0-beta.9-source-and-build.zip** |
+| A blank MBR card with FAT32 as its first partition | **LibreFMscope-0.9.0-beta.10-SD.zip** |
+| An unpartitioned, GPT or exFAT card, or a need for journaled storage | **LibreFMscope-0.9.0-beta.10-4GB-ext4.img.gz** |
+| A working unit that only needs the application updated | **LibreFMscope-0.9.0-beta.10.fmu** |
+| A working unit that needs Linux and FPGA updates as well | **LibreFMscope-0.9.0-beta.10.fms** |
+| A development setup for exploring or changing the project | **LibreFMscope-0.9.0-beta.10-source-and-build.zip** |
 
-For a local copy check, download **LibreFMscope-0.9.0-beta.9-START.html** as well. Open it offline on the PC. Before extracting anything, click **Verify → Choose a download** and select the original ZIP or IMG.GZ. If the check fails, verify the version and download again. After copying the files, click **Select files on SD** and select all six files directly on the card. The guide checks contents and lists missing or changed files. Partition layout is outside this check.
+For a local copy check, download **LibreFMscope-0.9.0-beta.10-START.html** as well. Open it offline on the PC. Before extracting anything, click **Verify → Choose a download** and select the original ZIP or IMG.GZ. If the check fails, verify the version and download again. After copying the files, click **Select files on SD** and select all six files directly on the card. The guide checks contents and lists missing or changed files. Partition layout is outside this check.
 
 For first boot, choose **one** of the two installation methods below. Both include Linux and the FPGA design. You can use the web interface without installing Linux, Vivado or IIO drivers on your PC.
 
@@ -55,9 +55,18 @@ During normal operation the board mounts the FAT32 boot volume read-only. The jo
 ## 3. Connect the receiver and PC
 
 1. Disconnect power, insert the card, select SD boot, and connect your antenna to **RX1**.
-2. Connect Ethernet directly to your PC or to a switch on a trusted LAN. The receiver uses **10.0.9.126** with mask **255.255.255.0**. Reserve this address for the receiver. It does not request an address via DHCP.
-3. If your PC already has a different 10.0.9.x address on that subnet, skip the adapter setup. A spare Ethernet adapter is useful for a direct connection.
-4. For a direct link, press **Win + R**, run `ncpa.cpl` and open **Properties** for the connected Ethernet adapter. Save its original settings. Open **Internet Protocol Version 4 (TCP/IPv4) → Properties** and set a manual address. The example below is for a dedicated cable. [Microsoft's networking guide](https://support.microsoft.com/en-gb/windows/experience/connectivity-networking/essential-network-settings-and-tasks-in-windows) also describes the Windows Settings interface.
+2. Connect Ethernet to a trusted LAN with a router and power up. A new card requests an IP address using DHCP and the hostname **fmscope**. Leave the PC's network settings unchanged.
+3. Open **[http://fmscope.local/](http://fmscope.local/)**. If the name does not resolve, find `fmscope` in your router's DHCP client list and enter `http://` followed by its IP address. The short name [http://fmscope/](http://fmscope/) depends on the router's DNS. Windows Network may also list the receiver as LibreFMscope.
+
+**If the browser cannot find the name.** Getting an IP lease and resolving a name are separate steps. The .local name requires an mDNS client on the same network segment. On PCs with the Bonjour utility, open a terminal and run `dns-sd.exe -Q fmscope.local. A`. Read the IP in the Rdata column and press Ctrl+C to stop the command. Open the IP in a browser with the `http://` prefix. Substitute your device name for `fmscope` if you renamed it. If the utility is missing, use the router's DHCP table or a direct cable.
+
+**Change the name or address.** Open **System → Local network** to see the current name, IPv4 address and MAC. Enter a name such as `studio-7`, without a suffix. Keep DHCP or choose **Static** and enter a free IP address and prefix length (24 for a 255.255.255.0 mask). Press **Save network settings**. Note the new address. Finish recording, measurement and station scans, then press **Apply and restart receiver**. After boot, use `http://studio-7.local/` or the new IP. If using several receivers, give each a different name one at a time.
+
+**Upgrading an existing card.** Install the full **.fms** package in System. The receiver keeps **10.0.9.126** and the existing MAC until you change the settings. You can now select DHCP. The .fmu package only replaces the application. If you installed it first, you can follow it with the matching .fms through System to enable network settings.
+
+**Direct cable without a router.** If the DHCP request gets no response, a new installation uses **10.0.9.126** and keeps trying. If you later connect a router, check the address it assigns. A manually selected static address stays in effect on a direct cable.
+
+For a direct link, press **Win + R**, run `ncpa.cpl` and open **Properties** for the connected Ethernet adapter. Save its original settings. Open **Internet Protocol Version 4 (TCP/IPv4) → Properties** and set a manual address. The example below is for a dedicated cable. [Microsoft's networking guide](https://support.microsoft.com/en-gb/windows/experience/connectivity-networking/essential-network-settings-and-tasks-in-windows) also describes the Windows Settings interface.
 
 | PC setting | Value |
 |---|---|
@@ -65,9 +74,9 @@ During normal operation the board mounts the FAT32 boot volume read-only. The jo
 | Subnet mask | 255.255.255.0 |
 | Gateway and DNS | Leave empty on this direct link |
 
-5. Power up the board. Allow it to boot and enter **[http://10.0.9.126/](http://10.0.9.126/)** in your browser's address bar. Use HTTP. Windows Network may also list the receiver as LibreFMscope.
+With the PC connected directly, power up the board. Allow it to boot and enter **[http://10.0.9.126/](http://10.0.9.126/)** in your browser's address bar. Use HTTP. Windows Network may also list the receiver as LibreFMscope.
 
-**Keep the receiver on a trusted LAN.** There is no password on the web interface. Any client with access can retune, enable streams and delete recordings. The debug SSH login is publicly known (`root` / `libre`). Keep ports 80 and 22 off the Internet. Assign distinct IP and MAC addresses in the project before putting multiple boards on the same LAN.
+**Keep the receiver on a trusted LAN.** There is no password on the web interface. Any client with access can retune, enable streams and delete recordings. The debug SSH login is publicly known (`root` / `libre`). Keep ports 80 and 22 off the Internet. Fresh cards derive a MAC from the card ID. Connect legacy cards separately if they share the original MAC.
 
 **Change the factory password.** Use a direct cable. In a Windows terminal with the OpenSSH client installed, enter `ssh root@10.0.9.126`. Once connected, enter the factory password and run `fm-passwd`. Type the new password twice. Characters are hidden while you type. Wait for `Saved on SD` and finish with `exit`. The SSH password leaves web access unchanged.
 
@@ -93,7 +102,7 @@ Hover over the deviation card to see the sample count and threshold. The waterfa
 
 ## 6. Update or recover
 
-Download important MP3 files and reports, finish measurements, stop scanning and close both recorders. Go to **System → Update from your computer**. Select a signed package with a higher build number. Keep the tab open and power connected. After the receiver returns, check the build number, tuning and archive, then restart any recordings you want to continue. Network updates preserve the card layout.
+Download important MP3 files and reports, finish measurements, stop scanning and close both recorders. Go to **System → Update from your computer**. Select a newer signed package. To add network support after an application-only upgrade, you can also use the matching .fms. Keep the tab open and power connected. After the receiver returns, check the build number, tuning and archive, then restart any recordings you want to continue. Network updates preserve the card layout.
 
 | Symptom | What to check |
 |---|---|

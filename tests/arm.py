@@ -45,5 +45,5 @@ with path.open('wb') as f:
         if p.poll() is None:p.terminate()
         p.wait()
 s=path.read_text()
-assert '--- PASS: TestTwoRecorders' in s and '--- PASS: TestRTL' in s and 'FAIL' not in s
+assert '--- PASS: TestTwoRecorders' in s and '--- PASS: TestRTL' in s and '--- PASS: TestGuestDiscovery' in s and 'FAIL' not in s
 print('ARMv7 integration OK')

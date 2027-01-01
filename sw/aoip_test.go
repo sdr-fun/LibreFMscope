@@ -56,7 +56,7 @@ func TestAoIPRateAndFilter(t *testing.T) {
 	}
 }
 func TestAoIPCompat(t *testing.T) {
-	ip := net.ParseIP(nodeIP)
+	ip := net.ParseIP(directIP)
 	c := outputConfig{true, 9126, "LibreFMscope", 5}
 	if !c.valid() || c.group().String() != "239.192.35.166" {
 		t.Fatal(c)

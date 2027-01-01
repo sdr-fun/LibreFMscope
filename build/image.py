@@ -64,6 +64,7 @@ def initrd():
     # Give the SD-aware command its own name, and a login-shell function.
     entry('etc/profile',0o100644,b'passwd() { /bin/fm-passwd "$@"; }\n')
     entry('bin/fm-passwd',0o100755,P('linux/passwd').read_bytes().replace(b'\r',b''))
+    entry('bin/dhcp-event',0o100755,P('linux/dhcp-event').read_bytes().replace(b'\r',b''))
     entry('bin/ssh-start',0o100755,P('linux/ssh-start').read_bytes().replace(b'\r',b''))
     entry('dev/console',0o20600,b'',5,1)
     entry('dev/null',0o20666,b'',1,3)
@@ -88,7 +89,8 @@ def check():
     assert b[36:40]==b'XNLX' and len(b)>4000000
     assert P('sd/system.dtb').read_bytes()==P('sd/devicetree.dtb').read_bytes()
     assert b'fmscope@43c80000' in P('sd/system.dtb').read_bytes()
-    assert b'10.0.9.126/24' in gzip.decompress(P('sd/uramdisk.image.gz').read_bytes()[64:])
+    init=gzip.decompress(P('sd/uramdisk.image.gz').read_bytes()[64:])
+    assert all(part in init for part in (b'bin/dhcp-event',b'-network-init',b'udhcpc -f',b'udhcpc\0'))
     P('reports/sd.sha256').write_text(''.join(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.name+'\n' for p in sorted(P('sd').glob('*')) if p.is_file()))
 steps={'go':compile_go,'dtb':dtb,'fpga':buildpl,'boot':boot,'ram':initrd,'check':check}
 for step in sys.argv[1:] or steps:steps[step]()

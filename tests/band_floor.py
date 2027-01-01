@@ -43,5 +43,5 @@ def measure(host, count):
         print(f"{low:6.2f}-{high:6.2f} {np.percentile(p[k],20):7.2f} {np.median(p[k]):8.2f} {np.percentile(filtered[k],20):9.2f} {np.median(zero[k]):10.2f}")
 
 if __name__ == "__main__":
-    measure(sys.argv[1] if len(sys.argv)>1 else '10.0.9.126',640)
+    measure(sys.argv[1] if len(sys.argv)>1 else 'fmscope.local',640)
 

@@ -13,3 +13,5 @@ type mediaEngine struct{}
 
 func startMediaClock(*net.UDPConn, int) (*mediaEngine, error)    { return nil, errors.New("demo") }
 func (*mediaEngine) serve(*audioRun, func(time.Time, *streamID)) {}
+
+func setMDNSTTL(c *net.UDPConn) {}

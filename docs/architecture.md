@@ -70,3 +70,9 @@ The sender buffers about 96 ms before unmuting on a new frequency. The 1 ms and 
 In the source bundle, `sw/` is a Go module. A Windows desktop preview can be started from that directory with `go run . -demo -listen 127.0.0.1:8080`. Open [the local demo](http://127.0.0.1:8080/). The demo does not transmit network audio. Run `go test .` from the same directory. Equipment-dependent tests require separate fixtures.
 
 The hardware target is LibreSDR Rev.5. The project was built with Vivado 2021.1. `build/create.tcl` creates the design and `build/image.py` prepares the boot files. Inspect tool paths and third-party prerequisites before building on a different PC. A release-signing private key is deliberately absent. An independent build uses a separate trust root and must first be provisioned by SD.
+
+## Ethernet
+
+The signed boot image reads `/sd/data/network.json` before starting the application. New cards use DHCP with a per-card locally administered MAC. Previous installations keep their static IPv4 and MAC. BusyBox udhcpc requests the selected hostname and runs `linux/dhcp-event` when a lease changes. Without a lease, the receiver uses 10.0.9.126/24 and continues to request one.
+
+The receiver answers IPv4 mDNS queries for its name under .local. The router decides whether the short name is registered in local DNS. UPnP discovery uses the active interface prefix. Livewire and SAP follow address changes. Saving a profile stages it for the next boot. A requested reboot is blocked during recording, measurement, scanning and installation.

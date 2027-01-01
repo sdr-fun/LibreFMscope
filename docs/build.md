@@ -26,7 +26,7 @@ Use a fresh extraction of **-source-and-build.zip**, a normal Python 3.11 instal
 python -B build/image.py go ram check
 ```
 
-This cross-compiles the Go program for ARMv7, rebuilds the RAM filesystem and checks the boot headers, kernel and filesystem CRCs, device tree and address. The result is in `sd/`. The manifest is `reports/sd.sha256`. Test with a separate empty MBR/FAT32 card. A previously signed app on a used card can take precedence over a local build.
+This cross-compiles the Go program for ARMv7, rebuilds the RAM filesystem and checks the boot headers, kernel and filesystem CRCs, device tree and network startup files. The result is in `sd/`. The manifest is `reports/sd.sha256`. Test with a separate empty MBR/FAT32 card. A previously signed app on a used card can take precedence over a local build.
 
 ## Change the FPGA
 
@@ -45,6 +45,8 @@ Open `work/beta2/vivado/FMscope.xpr` and the system block design to inspect the 
 
 The public key in `sw/update.pub` verifies updates from this project. The maintainer's signing credentials are external to both archives. Developers managing a fork should provision a separate update key in their own SD build before testing signed upgrades. The local demo and a normal SD rebuild need no signing key.
 
+Set `$env:FMSCOPE_HOST` to the receiver IP or its current name for `build/push.py`, `tests/onboard.py` and `tests/pilot_live.py`. The default is `fmscope.local`.
+
 Hardware tests in `tests/` have different prerequisites. Review their descriptions and target addresses before running them. Some change the active receiver settings. The demo UI tests use a local preview executable, Playwright and Microsoft Edge. To create the preview from the repository root in PowerShell, run the following.
 
 ```powershell
@@ -54,6 +56,7 @@ go build -o ../work/preview.exe .
 Pop-Location
 python -B tests/beta5_ui.py
 python -B tests/aoip_ui.py
+python -B tests/network_ui.py
 python -B tests/waterfall_ui.py
 python -B tests/text_style.py
 ```

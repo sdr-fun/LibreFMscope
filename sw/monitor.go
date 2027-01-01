@@ -12,7 +12,7 @@ import (
 )
 
 const mpxRate = 256000
-const publicVersion = "0.9.0-beta.9"
+const publicVersion = "0.9.0-beta.10"
 const projectAuthor = "Автор проекта - Денис Корякин"
 const projectCredit = "Программное обеспечение и логика ПЛИС разработаны при участии ИИ GPT."
 const projectTelegram = "@Denisfk1985"

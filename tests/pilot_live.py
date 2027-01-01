@@ -1,8 +1,8 @@
 """Read numeric MPX measurements from the receiver. No tuning, no audio storage."""
-import http.client,json,struct,time
+import http.client,json,struct,time,os
 import numpy as np
 from pathlib import Path
-node="10.0.9.126"
+node=os.environ.get('FMSCOPE_HOST','fmscope.local')
 def query(path,body=None):
     con=http.client.HTTPConnection(node,timeout=4)
     try:

@@ -10,6 +10,7 @@ This project builds on work by other authors. Preserve the original notices when
 | Xilinx Zynq platform, build tools and generated IP | Vivado design, boot chain and generated outputs |
 | Linux, FSBL and U-Boot | Kernel and SD boot components |
 | BusyBox, Dropbear and FFmpeg with MP3 encoding | RAM filesystem and `board/stock/` |
+| Go x/net DNS message parser | `sw/vendor/golang.org/x/net/dns/dnsmessage` and the accompanying BSD license |
 | Go PDF library and fonts | `sw/vendor/`, `sw/fonts/` and their notices |
 | Livewire and AES67 | Names describe intended network interoperability. No vendor approval or certification is claimed. |
 

@@ -1,11 +1,11 @@
 """Measure rendered frames in Edge on the receiver. No tuning or archive commands."""
-import json
+import json,os
 import sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 root = Path(__file__).resolve().parents[1]
-url = "http://10.0.9.126/"
+url = 'http://'+os.environ.get('FMSCOPE_HOST','fmscope.local')+'/'
 def measure(page, seconds, demo=False):
     page.wait_for_function("() => typeof current !== 'undefined' && !!current", timeout=12000)
     state = page.evaluate("()=>({demo:current.demo, error:current.error})")

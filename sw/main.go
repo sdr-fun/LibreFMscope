@@ -442,7 +442,12 @@ func main() {
 	archiveDir := flag.String("archive", "data/archive", "MP3 folder")
 	reportDir := flag.String("reports", "data/reports", "saved report folder, empty disables persistence")
 	extract := flag.Bool("extract", false, "verify installed application update at boot")
+	initNet := flag.Bool("network-init", false, "load the SD Ethernet profile for /init")
 	flag.Parse()
+	if *initNet {
+		bootNetwork()
+		return
+	}
 	if *extract {
 		if e := extractApp(); e != nil {
 			log.Fatal(e)
@@ -516,11 +521,17 @@ func main() {
 			s.archive.hw = pl
 			c.start()
 		}
-		go discover()
 	} else {
 		c.start()
 	}
 	output := newOutput(s.audio, !*demo && s.pl != nil && *archiveDir == "data/archive", "data")
+	profile, managed := readProfile(activeNetwork)
+	if !managed {
+		profile = netProfile{netSettings{"fmscope", "static", directIP, 24}, legacyMAC}
+	}
+	if !*demo {
+		go watchEthernet(profile.Name, output)
+	}
 	http.HandleFunc("/api/aoip", output.handle)
 	http.HandleFunc("/api/aoip.sdp", output.handle)
 	http.HandleFunc("/api/frames", s.bus.stream)
@@ -566,6 +577,7 @@ func main() {
 	}()
 	interrupts := make(chan os.Signal, 1)
 	signal.Notify(interrupts, os.Interrupt, syscall.SIGTERM)
+	http.HandleFunc("/api/network", s.networkAPI("data/network.json", profile, managed && !*demo && *archiveDir == "data/archive", interrupts))
 	http.HandleFunc("/api/update", s.updater(interrupts))
 	go func() {
 		<-interrupts

@@ -21,7 +21,7 @@ import (
 )
 
 // Increase for each new signed application. The embedded fallback retains this floor.
-const appRevision = 139
+const appRevision = 140
 const maxRelease = 20 << 20
 
 func splitStorage() bool { return os.Getenv("FMSCOPE_SPLIT") == "1" }
@@ -130,11 +130,46 @@ func storeFile(name string, data []byte, history bool) error {
 	}
 	return syncFolder(name)
 }
+
+// A network reboot must respect the same archive and measurement locks as an update.
+func (s *State) prepareRestart(w http.ResponseWriter) bool {
+	s.mu.Lock()
+	s.reports.mu.RLock()
+	saving := s.reports.writing
+	s.reports.mu.RUnlock()
+	if s.audit.active != nil || s.scanning || s.installing || saving {
+		s.mu.Unlock()
+		apiErr(w, 409, "Завершите замер или обход")
+		return false
+	}
+	s.installing = true
+	s.mu.Unlock()
+	a := s.archive
+	a.mu.Lock()
+	if a.jobs[0] != nil || a.jobs[1] != nil || a.updating {
+		a.mu.Unlock()
+		s.mu.Lock()
+		s.installing = false
+		s.mu.Unlock()
+		apiErr(w, 409, "Завершите запись A/B")
+		return false
+	}
+	a.updating = true
+	a.mu.Unlock()
+	return true
+}
+
+// An app-only upgrade can be followed by the matching signed full system
+// when the boot image predates network settings. Never accept a downgrade.
+func needsNetworkImage() bool {
+	_, ok := readProfile(activeNetwork)
+	return !ok && os.Getenv("FMSCOPE_REVISION") == fmt.Sprint(appRevision)
+}
 func (s *State) updater(shutdown chan<- os.Signal) http.HandlerFunc {
 	var busy atomic.Bool
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == "GET" {
-			jsonReply(w, map[string]any{"revision": appRevision, "model": "LibreFMscope", "version": publicVersion, "full": true, "protected": splitStorage(), "available": !s.demo && s.archive.dir == "data/archive"})
+			jsonReply(w, map[string]any{"revision": appRevision, "model": "LibreFMscope", "version": publicVersion, "full": true, "needsSystem": needsNetworkImage(), "protected": splitStorage(), "available": !s.demo && s.archive.dir == "data/archive"})
 			return
 		}
 		if r.Method != "POST" || s.demo || s.archive.dir != "data/archive" {
@@ -162,7 +197,11 @@ func (s *State) updater(shutdown chan<- os.Signal) http.HandlerFunc {
 		var files bootFiles
 		if system {
 			var payload []byte
-			payload, ver, e = verifiedPackage(data, appPublic, appRevision, true)
+			floor := uint32(appRevision)
+			if needsNetworkImage() {
+				floor--
+			}
+			payload, ver, e = verifiedPackage(data, appPublic, floor, true)
 			if e == nil {
 				files, e = decodeSystem(payload)
 			}
@@ -177,17 +216,10 @@ func (s *State) updater(shutdown chan<- os.Signal) http.HandlerFunc {
 			apiErr(w, 409, "Нужно больше места на SD")
 			return
 		}
-		s.mu.Lock()
-		s.reports.mu.RLock()
-		saving := s.reports.writing
-		s.reports.mu.RUnlock()
-		if s.audit.active != nil || s.scanning || s.installing || saving {
-			s.mu.Unlock()
-			apiErr(w, 409, "Завершите замер или обход")
+		if !s.prepareRestart(w) {
 			return
 		}
-		s.installing = true
-		s.mu.Unlock()
+		a := s.archive
 		defer func() {
 			if !success {
 				s.mu.Lock()
@@ -195,15 +227,6 @@ func (s *State) updater(shutdown chan<- os.Signal) http.HandlerFunc {
 				s.mu.Unlock()
 			}
 		}()
-		a := s.archive
-		a.mu.Lock()
-		if a.jobs[0] != nil || a.jobs[1] != nil || a.updating {
-			a.mu.Unlock()
-			apiErr(w, 409, "Завершите запись A/B")
-			return
-		}
-		a.updating = true
-		a.mu.Unlock()
 		if system {
 			e = withBootWritable(func() error { return installSystem("/sd", files, os.Rename) })
 		} else {

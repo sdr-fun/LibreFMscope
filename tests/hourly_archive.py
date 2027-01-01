@@ -6,7 +6,7 @@ tuning, recording or deletion and does not create local copies of the broadcast.
 import argparse, datetime, json, shutil, subprocess, time, urllib.parse, http.client
 
 parser=argparse.ArgumentParser()
-parser.add_argument('--host',default='10.0.9.126')
+parser.add_argument('--host',default='fmscope.local')
 parser.add_argument('--channel',choices=['A','B'],default='A')
 parser.add_argument('--timeout',type=int,default=3650)
 args=parser.parse_args()

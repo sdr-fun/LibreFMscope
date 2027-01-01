@@ -19,9 +19,9 @@ func TestGuestDiscovery(t *testing.T) {
 	}
 	ips, _ := nic.Addrs()
 	t.Log(ips)
-	go discover()
+	go watchEthernet("fmscope", nil)
 	time.Sleep(time.Second)
-	c, e := net.DialUDP("udp4", &net.UDPAddr{IP: net.ParseIP(nodeIP)}, &net.UDPAddr{IP: net.ParseIP(nodeIP), Port: 1900})
+	c, e := net.DialUDP("udp4", &net.UDPAddr{IP: net.ParseIP(directIP)}, &net.UDPAddr{IP: net.ParseIP(directIP), Port: 1900})
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -39,4 +39,5 @@ func TestGuestDiscovery(t *testing.T) {
 		t.Fatal(string(buf[:n]))
 	}
 	t.Log(string(buf[:n]))
+	checkGuestName(t, net.ParseIP(directIP))
 }

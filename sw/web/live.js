@@ -1103,11 +1103,78 @@ function bindTools(){
  let ticks=0;
  setInterval(()=>{if(!busy&&(report.open||activeID||++ticks%8===0))refreshReport()},1000);
  const notice=(s,err=false)=>{$('updateNote').textContent=s;$('updateNote').classList.toggle('warn',err)};
+ const netForm=$('netForm'),netFields=$('netFields'),netName=$('netName'),netMode=$('netMode'),netAddress=$('netAddress'),netPrefix=$('netPrefix'),netRestart=$('netRestart');
+ let destination='',needsSystem=false,netEpoch=0;
+ function netStatus(message,warn=false){
+    $('netInfo').textContent=message;
+    $('netInfo').classList.toggle('warn',warn)
+ }
+ function showNetLinks(text){
+    netStatus(text);
+    const info=$('netInfo');
+    destination.split(' · ').forEach(url=>{
+       const a=document.createElement('a');
+       a.textContent=url;a.href=url;a.rel='noopener noreferrer';a.target='_blank';
+       info.append(document.createElement('br'),a)
+    })
+ }
+ function netModeChange(){
+    const fixed=netMode.value==='static';
+    $('netStatic').hidden=!fixed;
+    netAddress.required=netPrefix.required=fixed;
+    netAddress.disabled=netPrefix.disabled=!fixed;
+    $('netModeHelp').textContent=fixed?'Выберите свободный адрес в своей сети. Для маски 255.255.255.0 укажите 24.':'Роутер выдаёт адрес по DHCP. Без ответа доступен прямой адрес 10.0.9.126. Короткое имя зависит от DNS роутера.'
+ }
+ function renderNetwork(d,saved=false){
+    const c=d.config,a=d.active;
+    $('netNow').textContent=[d.direct?'DHCP · резерв':(a.mode==='dhcp'?'DHCP':'IPv4'),d.ip].filter(Boolean).join(' · ');
+    $('netActive').textContent=a.name+'.local';
+    $('netMac').textContent=a.mac;
+    netFields.disabled=!d.available;
+    netName.value=c.name;netMode.value=c.mode;
+    netAddress.value=c.address||d.ip.split('/')[0]||'';
+    netPrefix.value=c.prefix||Number(d.ip.split('/')[1])||24;
+    netModeChange();
+    netRestart.hidden=!d.pending||!d.available;
+    netRestart.disabled=false;
+    destination='http://'+c.name+'.local/'+(c.mode==='static'?' · http://'+c.address+'/':'');
+    if(!d.available)netStatus('Для настройки сети нужны SD и системное обновление .fms.');
+    else if(d.pending)showNetLinks('После перезагрузки откройте ');
+    else netStatus(saved?'Настройки совпадают с текущими.':'Сохранённые изменения вступят в силу при следующей загрузке.')
+ }
+ async function loadNetwork(){
+    const epoch=++netEpoch;
+    netFields.disabled=true;netRestart.hidden=true;
+    try{const d=await api('/api/network');if(epoch===netEpoch)renderNetwork(d)}
+    catch(e){if(epoch===netEpoch)netStatus(e.message,true)}
+ }
+ netMode.onchange=netModeChange;
+ netForm.oninput=()=>{netRestart.hidden=true;netStatus('Сохранённые изменения вступят в силу при следующей загрузке.')};
+ netForm.onsubmit=async e=>{
+    e.preventDefault();
+    if(netFields.disabled||busy)return;
+    const c={name:netName.value.trim().toLowerCase(),mode:netMode.value};
+    if(c.mode==='static'){c.address=netAddress.value.trim();c.prefix=Number(netPrefix.value)}
+    const epoch=++netEpoch;
+    netFields.disabled=true;
+    try{const d=await post('/api/network',c);if(epoch===netEpoch)renderNetwork(d,true)}
+    catch(err){if(epoch===netEpoch){netStatus(err.message,true);netFields.disabled=false}}
+ };
+ netRestart.onclick=async()=>{
+    if(busy||!confirm('Перезагрузить плату? После запуска откройте '+destination))return;
+    netRestart.disabled=true;
+    try{
+       await post('/api/network?reboot=1',{});
+       netFields.disabled=true;
+       showNetLinks('Плата перезагружается. Откройте ')
+    }catch(err){netStatus(err.message,true);netRestart.disabled=false}
+ };
  $('openSystem').onclick=async()=>{
+    loadNetwork();
     system.showModal();file.value='';selected=0;install.disabled=file.disabled=true;
     try{
        const d=await api('/api/update');
-       revision=d.revision;$('releaseId').textContent='Сборка '+revision;
+       revision=d.revision;needsSystem=!!d.needsSystem;$('releaseId').textContent='Сборка '+revision;
        file.disabled=!d.available;
        notice(d.available?'Ожидается пакет новее сборки '+revision+'.':'Установка доступна на плате с SD.')
     }catch(e){notice(e.message,true)}
@@ -1121,7 +1188,7 @@ function bindTools(){
      if(file.files[0]!==f)return;
      if(new TextDecoder().decode(data.slice(0,8))!==(full?'FMSCOPE2':'FMSCOPE1'))throw Error('Формат пакета не распознан.');
      const next=new DataView(data).getUint32(8,true);
-     if(next<=revision)throw Error('Эта сборка уже установлена или устарела.');
+     if(next<revision||(next===revision&&!(full&&needsSystem)))throw Error('Эта сборка уже установлена или устарела.');
      selected=next;install.disabled=false;
      notice('Сборка '+revision+' → '+next+'. Перед установкой плата проверит подпись.'+(full?' Вся система и ПЛИС. Не отключайте питание до завершения.':''),full)
    }catch(e){notice(e.message,true)}
@@ -1158,7 +1225,7 @@ function bindTools(){
           await new Promise(resolve=>setTimeout(resolve,2000));
           try{
             const v=await api('/api/update',{signal:AbortSignal.timeout(3500)});
-            if(v.revision!==selected||v.model!=='LibreFMscope')continue;
+            if(v.revision!==selected||v.model!=='LibreFMscope'||(full&&v.needsSystem))continue;
             const live=await api('/api/status',{signal:AbortSignal.timeout(3500)});
             if(live.streaming&&!live.error){ready=true;break}
           }catch{}

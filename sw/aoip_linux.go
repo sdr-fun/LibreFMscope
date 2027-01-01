@@ -333,3 +333,12 @@ func runMediaClock(ptime int) {
 		}
 	}
 }
+
+func setMDNSTTL(c *net.UDPConn) {
+	if raw, e := c.SyscallConn(); e == nil {
+		_ = raw.Control(func(fd uintptr) {
+			_ = syscall.SetsockoptInt(int(fd), syscall.IPPROTO_IP, syscall.IP_MULTICAST_TTL, 255)
+			_ = syscall.SetsockoptInt(int(fd), syscall.IPPROTO_IP, syscall.IP_TTL, 255)
+		})
+	}
+}
