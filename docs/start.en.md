@@ -4,7 +4,7 @@
 
 **A successful first boot** gives you a moving spectrum, a station you recognise and stereo audio in your browser. You need a microSD card, a reader, an Ethernet cable and an FM antenna. The board software is already built.
 
-**Just copy the contents of -SD.zip to an MBR card with a FAT32 partition. A disk image is optional.** Connect the board to a router and open [http://fmscope.local/](http://fmscope.local/). The router assigns the IP. Use 10.0.9.126 for a direct cable without DHCP, or put your own IP in `IP.txt` before power-up.
+**Just copy the contents of -SD.zip to an MBR card with a FAT32 partition. A disk image is optional.** Connect the board to a router and open [http://fmscope.local/](http://fmscope.local/). The router assigns the IP and subnet mask. Without DHCP the board uses **10.0.9.126** with mask **255.255.255.0** (`/24`). You can put your own IP in `IP.txt` before power-up.
 
 ## 1. Check your board and pick a download
 
@@ -69,7 +69,7 @@ During normal operation the board mounts the FAT32 boot volume read-only. The jo
 192.168.1.126
 ```
 
-On the next boot, open `http://192.168.1.126/`. The default mask is 255.255.255.0. To use a different mask, include the prefix, for example `192.168.1.126/23`. Enter `DHCP` to request an address from your router.
+On the next boot, open `http://192.168.1.126/`. Without a prefix the default mask is **255.255.255.0** (`/24`). To use a different mask, include the prefix, for example `192.168.1.126/23`. Enter `DHCP` to request an address from your router.
 
 The file takes precedence at every boot. You can still change the hostname in the browser. Clear or delete the file and restart to restore the saved web address. Blank lines and comments starting with `#` are ignored. Invalid input falls back to saved settings. Both card layouts support this feature with full system build 145 or later.
 
@@ -79,7 +79,7 @@ The file takes precedence at every boot. You can still change the hostname in th
 
 **Upgrading an existing card.** Install the full **.fms** package in System. The receiver keeps **10.0.9.126** and the existing MAC until you change the settings. You can now select DHCP. The .fmu package only replaces the application. If you installed it first, you can follow it with the matching .fms through System to enable network settings.
 
-**Direct cable without a router.** If the DHCP request gets no response, a new installation uses **10.0.9.126** and keeps trying. If you later connect a router, check the address it assigns. A manually selected static address stays in effect on a direct cable.
+**Direct cable without a router.** If the DHCP request gets no response, a new installation uses **10.0.9.126** with mask **255.255.255.0** (`/24`) and keeps trying. If you later connect a router, check the address it assigns. A manually selected static address stays in effect on a direct cable.
 
 For a direct link, press **Win + R**, run `ncpa.cpl` and open **Properties** for the connected Ethernet adapter. Save its original settings. Open **Internet Protocol Version 4 (TCP/IPv4) → Properties** and set a manual address. The example below is for a dedicated cable. [Microsoft's networking guide](https://support.microsoft.com/en-gb/windows/experience/connectivity-networking/essential-network-settings-and-tasks-in-windows) also describes the Windows Settings interface.
 
@@ -99,9 +99,9 @@ With the PC connected directly, power up the board. Allow it to boot and enter *
 
 ## 4. Check reception
 
-![Receiver, spectrum and waterfall with synthetic signals](../images/receiver.png)
+![Receiver, spectrum and waterfall at 104.40 MHz](../images/live-en.png)
 
-1. Look for **LIVE**, a frame rate and a moving spectrum. The screenshot above is a synthetic DEMO. Actual peaks depend on location.
+1. Look for **LIVE**, a frame rate and a moving spectrum. The screenshot shows reception at 104.40 MHz in Strezhevoy. Local station frequencies will vary.
 2. Choose **EN**. Click a strong peak, a waterfall trace or a station button below it. To enter a frequency directly, use **Tune**.
 3. Under **Monitor**, set the volume low, then press **Listen**. If the tab reloads, press Listen again. The browser remembers its volume.
 4. Start with slow AGC. If the ADC clipping warning appears, switch to manual gain and reduce it. This changes all three receivers. The search threshold controls which peaks appear as station buttons.

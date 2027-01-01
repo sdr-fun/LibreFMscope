@@ -1,5 +1,6 @@
 # IP LibreFMscope
 # Впишите ниже одну строку без знака #. Пример 192.168.1.126 или DHCP.
+# Без префикса маска 255.255.255.0 (/24).
 # Если оставить файл пустым, используются настройки из веб-интерфейса.
 # Enter one line below without #. Example 192.168.1.126 or DHCP.
-# Leave blank to use the web settings. Default prefix /24.
+# Leave blank to use the web settings. Default subnet mask 255.255.255.0 (/24).

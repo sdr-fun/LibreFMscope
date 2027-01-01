@@ -19,9 +19,9 @@ Monitor the whole **87.5-108 MHz FM band** from a browser. Click a station to li
 
 ### Which address should I use?
 
-- **Router with DHCP** - the router assigns the address automatically.
-- **Direct cable without DHCP** - open [http://10.0.9.126/](http://10.0.9.126/). You can set the PC Ethernet adapter to `10.0.9.10` with mask `255.255.255.0`.
-- **Your own address** - open `IP.txt` on the card in a text editor. Enter an unused IP on your network, for example `192.168.1.126`, on a single line. Save it, insert the card with the board powered down, then power up. In this example open `http://192.168.1.126/`.
+- **Router with DHCP** - the router assigns the address and subnet mask.
+- **Direct cable without DHCP** - the board uses **[10.0.9.126](http://10.0.9.126/)** with subnet mask **255.255.255.0** (`/24`). Set the PC Ethernet adapter to an address such as `10.0.9.10` with the same mask.
+- **Your own address** - open `IP.txt` on the card in a text editor. Enter an unused IP on your network, for example `192.168.1.126`, on a single line. The default mask is **255.255.255.0** (`/24`). To use a different mask, include the prefix, for example `192.168.1.126/23` for `255.255.254.0`. Save it, insert the card with the board powered down, then power up. In this example open `http://192.168.1.126/`.
 
 The board reads `IP.txt` on every boot. Leave it empty or keep only lines starting with `#` to use the web settings. See the [Windows guide](docs/start.en.md).
 
@@ -40,9 +40,9 @@ Leave it disconnected for normal listening. With an external frequency reference
 
 Hover over a reading or focus it with Tab to see its meaning, units and reference. On a phone, tap the card. Esc dismisses a hint.
 
-![Live reception at 105.00 MHz with the FM panorama, waterfall, MPX spectrum and ETSI mask](images/live-en.png)
+![Live reception at 104.40 MHz with the FM panorama, waterfall, MPX spectrum and ETSI mask](images/live-en.png)
 
-Off-air reception at 105.00 MHz in the English interface (0.9.0-beta.9). [View full size](images/live-en.png) · [Russian interface](images/live-ru.png)
+Europa Plus at 104.40 MHz in Strezhevoy with a 10 MHz reference and the ETSI mask. English interface, 0.9.0-beta.12. [View full size](images/live-en.png) · [Russian interface](images/live-ru.png)
 
 ## What you can measure
 

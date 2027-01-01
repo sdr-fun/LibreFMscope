@@ -4,9 +4,9 @@
 
 **LibreSDR Rev.5** · experimental firmware
 
-**First install** · Copy everything from **-SD.zip** to the root of the first FAT32 partition on an MBR card. Open **http://fmscope.local/** on a router network. Without DHCP use **10.0.9.126**. You can put a different IP on a single line in `IP.txt`. The LED above the 10 MHz connector indicates reference presence.
+**First install** · Copy everything from **-SD.zip** to the root of the first FAT32 partition on an MBR card. Open **http://fmscope.local/** on a router network. Without DHCP the board uses **10.0.9.126**, subnet mask **255.255.255.0** (`/24`). You can put a different IP on one line in `IP.txt`. An address without a prefix uses the same `/24` mask. The LED above the 10 MHz connector indicates reference presence.
 
-**Первая установка** · Распакуйте **-SD.zip** и скопируйте всё в корень FAT32 на карте с разметкой MBR. С роутером откройте **http://fmscope.local/**. Без DHCP адрес платы **10.0.9.126**. В `IP.txt` можно вписать свой IP одной строкой. Наличие внешней опоры показывает светодиод над разъёмом 10 МГц.
+**Первая установка** · Распакуйте **-SD.zip** и скопируйте всё в корень FAT32 на карте с разметкой MBR. С роутером откройте **http://fmscope.local/**. Без DHCP адрес платы **10.0.9.126**, маска **255.255.255.0** (`/24`). В `IP.txt` можно вписать свой IP одной строкой. Для адреса без префикса действует та же маска `/24`. Наличие внешней опоры показывает светодиод над разъёмом 10 МГц.
 
 **Build 145 · oscillator calibration.** Automatic 10 MHz trim, manual DAC control and LD v1 storage on U32. The receiver holds its code on reference loss and waits for 12 consistent gates before adjusting again. The corrected carrier estimate appears above the raw reading. Install the full .fms for EEPROM access and reload your browser tab.
 

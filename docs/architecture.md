@@ -98,6 +98,6 @@ The hardware target is LibreSDR Rev.5. The project was built with Vivado 2021.1.
 
 ## Ethernet
 
-The signed boot image reads `/sd/data/network.json` before starting the application. New cards use DHCP with a per-card locally administered MAC. Previous installations keep their static IPv4 and MAC. BusyBox udhcpc requests the selected hostname and runs `linux/dhcp-event` when a lease changes. Without a lease, the receiver uses 10.0.9.126/24 and continues to request one.
+The signed boot image reads `/sd/data/network.json` before starting the application. New cards use DHCP with a per-card locally administered MAC. Previous installations keep their static IPv4 and MAC. BusyBox udhcpc requests the selected hostname and runs `linux/dhcp-event` when a lease changes. Without a lease, the receiver uses 10.0.9.126/24 (subnet mask 255.255.255.0) and continues to request one.
 
 The receiver answers IPv4 mDNS queries for its name under .local. The router decides whether the short name is registered in local DNS. UPnP discovery uses the active interface prefix. Livewire and SAP follow address changes. Saving a profile stages it for the next boot. A requested reboot is blocked during recording, measurement, scanning and installation.
