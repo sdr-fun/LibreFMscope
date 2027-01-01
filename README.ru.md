@@ -7,9 +7,9 @@
 **Плата** · LibreSDR Rev.5 с AD9361, Zynq XC7Z020-1 CLG400 и опорой 40 МГц.  
 **Версия** · 0.9.0-beta.9 · предварительная сборка · интерфейс и отчёты на русском и английском языках.
 
-![Панорама, водопад, управление приёмником и спектр MPX на тестовом сигнале](images/receiver-ru.png)
+![Эфир на 104,40 МГц, панорама FM, водопад, спектр MPX и маска ГОСТ](images/live-ru.png)
 
-*На снимке показан демонстрационный сигнал. При работе с эфиром веб-сервер запускается на самой плате.*
+Приём «Европы Плюс» на 104,40 МГц в Стрежевом. Русский интерфейс версии 0.9.0-beta.8. [Открыть в полном размере](images/live-ru.png) · [Английский интерфейс](images/live-en.png)
 
 [Выпуск и загрузки](https://github.com/sdr-fun/LibreFMscope/releases/tag/v0.9.0-beta.9) · [Файлы для FAT32](https://github.com/sdr-fun/LibreFMscope/releases/download/v0.9.0-beta.9/LibreFMscope-0.9.0-beta.9-SD.zip) · [Полный образ SD](https://github.com/sdr-fun/LibreFMscope/releases/download/v0.9.0-beta.9/LibreFMscope-0.9.0-beta.9-4GB-ext4.img.gz) · [Обсуждения](https://github.com/sdr-fun/LibreFMscope/discussions)
 

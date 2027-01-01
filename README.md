@@ -7,9 +7,9 @@ Monitor the whole **87.5-108 MHz FM band** from a browser. Click a station to li
 **Hardware** · LibreSDR Rev.5 with AD9361, Zynq XC7Z020-1 CLG400 and a 40 MHz reference.  
 **Status** · 0.9.0-beta.9 · experimental pre-release · English and Russian UI and reports.
 
-![The demo screen with a full-band spectrum and waterfall, receiver controls and multiplex spectrum](images/receiver.png)
+![Live reception at 105.00 MHz with the FM panorama, waterfall, MPX spectrum and ETSI mask](images/live-en.png)
 
-*The screenshot uses a synthetic test signal. The radio runs a web server on the board.*
+Off-air reception at 105.00 MHz in the English interface (0.9.0-beta.9). [View full size](images/live-en.png) · [Russian interface](images/live-ru.png)
 
 [Release and downloads](https://github.com/sdr-fun/LibreFMscope/releases/tag/v0.9.0-beta.9) · [FAT32 files](https://github.com/sdr-fun/LibreFMscope/releases/download/v0.9.0-beta.9/LibreFMscope-0.9.0-beta.9-SD.zip) · [Full SD image](https://github.com/sdr-fun/LibreFMscope/releases/download/v0.9.0-beta.9/LibreFMscope-0.9.0-beta.9-4GB-ext4.img.gz) · [Discussions](https://github.com/sdr-fun/LibreFMscope/discussions)
 
